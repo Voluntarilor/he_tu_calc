@@ -9,6 +9,7 @@ from datasheet import render_datasheet
 from calcsheet import render_calcsheet
 
 BASE = os.path.dirname(os.path.abspath(__file__))
+MIME_MAP = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".svg": "image/svg+xml", ".webp": "image/webp"}
 
 class Handler(BaseHTTPRequestHandler):
     def send_json(self, obj):
@@ -24,18 +25,26 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(html_str.encode("utf-8"))
 
     def do_GET(self):
+        if self.path.startswith("/assets/"):
+            rel = os.path.normpath(self.path.lstrip("/")).replace("\\", "/")
+            fpath = os.path.join(BASE, rel)
+            if rel.startswith("assets/") and os.path.isfile(fpath):
+                ext = os.path.splitext(fpath)[1].lower()
+                with open(fpath, "rb") as f:
+                    self.send_response(200)
+                    self.send_header("Content-Type", MIME_MAP.get(ext, "application/octet-stream"))
+                    self.end_headers()
+                    return self.wfile.write(f.read())
+            self.send_response(404)
+            return self.end_headers()
         if self.path == "/meta":
             cat_meta = [dict(idx=u["idx"], D=u["D"], dt=u["dt"], w=int(u["w"]), L=u["L"], z=u["z"], F=u["F"], types=u["types"]) for u in CATALOG]
-            return self.send_json(dict(
-                fluids=get_all_fluid_names(), conc_fluids=list(CONC_FLUIDS.keys()),
-                materials=list(MATERIALS.keys()), fouling=TEMA_FOULING, cat=cat_meta
-            ))
+            return self.send_json(dict(fluids=get_all_fluid_names(), conc_fluids=list(CONC_FLUIDS.keys()), materials=list(MATERIALS.keys()), fouling=TEMA_FOULING, cat=cat_meta))
         with open(os.path.join(BASE, "index.html"), "rb") as f:
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.end_headers()
             self.wfile.write(f.read())
-
     def do_POST(self):
         p = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path == "/props":
@@ -87,7 +96,6 @@ class Handler(BaseHTTPRequestHandler):
         bal, err = solve_balance(p)
         if err:
             return self.send_json(dict(error=err))
-
         if mode == "rating":
             idx = int(p.get("unit_idx", 0))
             u = next((x for x in CATALOG if x["idx"] == idx), None)

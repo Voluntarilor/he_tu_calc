@@ -1,33 +1,70 @@
 import math
-from rules import MATERIALS, TK_MAX_SHELL_P, check_table11, format_tu_name
+from rules import MATERIALS, TK_MAX_SHELL_P, check_table11, format_tu_name, get_prelim_k
 from fluids import get_props
 
 def lmtd_ft(t1i, t1o, t2i, t2o, z, flow="counter"):
     if flow == "co":
-        dtb, dtm = max(t1i - t2i, 1e-6), max(t1o - t2o, 1e-6)
+        dt1, dt2 = max(t1i - t2i, 1e-6), max(t1o - t2o, 1e-6)
+        dtb, dtm = max(dt1, dt2), min(dt1, dt2)
         lmtd = dtb if abs(dtb - dtm) < 1e-4 else (dtb - dtm) / math.log(dtb / dtm)
-        return lmtd, 1.0, dict(dtb=dtb, dtm=dtm, P=0.0, R=0.0)
-    dtb, dtm = max(t1i - t2o, 1e-6), max(t1o - t2i, 1e-6)
+        return lmtd, 1.0, dict(dt1=dt1, dt2=dt2, dtb=dtb, dtm=dtm, P=0.0, R=0.0)
+    dt1, dt2 = max(t1i - t2o, 1e-6), max(t1o - t2i, 1e-6)
+    dtb, dtm = max(dt1, dt2), min(dt1, dt2)
     lmtd = dtb if abs(dtb - dtm) < 1e-4 else (dtb - dtm) / math.log(dtb / dtm)
     if z == 1:
-        return lmtd, 1.0, dict(dtb=dtb, dtm=dtm, P=0.0, R=0.0)
+        return lmtd, 1.0, dict(dt1=dt1, dt2=dt2, dtb=dtb, dtm=dtm, P=0.0, R=0.0)
     P, R = (t2o - t2i) / (t1i - t2i), (t1i - t1o) / (t2o - t2i)
     eta = math.sqrt(R * R + 1.0)
     if P >= 2.0 / (1.0 + R + eta) - 1e-4:
-        return lmtd, 0.0, dict(dtb=dtb, dtm=dtm, P=P, R=R)
+        return lmtd, 0.0, dict(dt1=dt1, dt2=dt2, dtb=dtb, dtm=dtm, P=P, R=R)
     dlt = (1.0 - P)/P if abs(R - 1.0) < 1e-5 else (R - 1.0)/math.log((1.0 - P)/(1.0 - R*P))
     den = math.log((2.0 - P * (1.0 + R - eta)) / (2.0 - P * (1.0 + R + eta)))
     ft = max(0.0, min(1.0, (eta / dlt) / den if den > 0 else 0.0))
-    return lmtd, ft, dict(dtb=dtb, dtm=dtm, P=P, R=R)
+    return lmtd, ft, dict(dt1=dt1, dt2=dt2, dtb=dtb, dtm=dtm, P=P, R=R)
 
-def calc_hydraulics_and_k(u, p, G1, t1i, t1o, G2, t2i, t2o):
+def refine_mean_temps(p, t1i, t1o, t2i, t2o, dtb, dtm, dt_eff):
+    ratio = dtb / max(dtm, 1e-6)
+    dt_hot, dt_cold = abs(t1i - t1o), abs(t2o - t2i)
+    if ratio <= 2.0:
+        tm1, tm2, rule = 0.5 * (t1i + t1o), 0.5 * (t2i + t2o), "arith"
+    elif dt_hot <= dt_cold:
+        tm1 = 0.5 * (t1i + t1o)
+        tm2, rule = tm1 - dt_eff, "lmtd_cold"
+    else:
+        tm2 = 0.5 * (t2i + t2o)
+        tm1, rule = tm2 + dt_eff, "lmtd_hot"
+    pr1 = get_props(p["fl1"], tm1, float(p.get("pop1", 0.6)), float(p.get("c1", 30))) if p.get("fl1") else dict(rho=p["rho1"], cp=p["cp1"], mu=p["mu1"], k=p["k1"])
+    pr2 = get_props(p["fl2"], tm2, float(p.get("pop2", 0.6)), float(p.get("c2", 30))) if p.get("fl2") else dict(rho=p["rho2"], cp=p["cp2"], mu=p["mu2"], k=p["k2"])
+    return tm1, tm2, ratio, rule, pr1, pr2
+
+def screen_prelim_re(Gt, rhot, mut, din, F_est):
+    from catalog import CATALOG
+    tiers = []
+    chosen_re, chosen_nz, chosen_w = 2300, None, 0.0
+    for re_t in (15000, 10000, 2300):
+        w_p = (re_t * mut) / (rhot * din)
+        nz_p = (4.0 * Gt) / (math.pi * (din ** 2) * rhot * w_p)
+        hits = [x for x in CATALOG if 0.5 * F_est <= x["F"] <= 2.5 * F_est and (x["N"] / x["z"]) <= nz_p * 1.15]
+        tiers.append(dict(re=re_t, w=round(w_p, 3), nz=round(nz_p, 1), count=len(hits)))
+        if hits and chosen_nz is None:
+            chosen_re, chosen_nz, chosen_w = re_t, nz_p, w_p
+    if chosen_nz is None:
+        w_p = (2300 * mut) / (rhot * din)
+        chosen_nz, chosen_w = (4.0 * Gt) / (math.pi * (din ** 2) * rhot * w_p), w_p
+    return dict(re=chosen_re, w=chosen_w, nz=chosen_nz, tiers=tiers)
+def calc_hydraulics_and_k(u, p, G1, t1i, t1o, G2, t2i, t2o, dt_eff=None, dt_info=None):
+    dtb = dt_info["dtb"] if dt_info else max(abs(t1i - t2o), abs(t1o - t2i), 1.0)
+    dtm = dt_info["dtm"] if dt_info else max(min(abs(t1i - t2o), abs(t1o - t2i)), 1.0)
+    dt_use = dt_eff if dt_eff is not None else (dtb if abs(dtb - dtm) < 1e-4 else (dtb - dtm) / math.log(dtb / dtm))
+    tm1, tm2, dt_ratio, tm_rule, pr1, pr2 = refine_mean_temps(p, t1i, t1o, t2i, t2o, dtb, dtm, dt_use)
+
     if p["hot_side"] == "tube":
-        Gt, tti, tto, rhot, cpt, mut, kt, rft = G1, t1i, t1o, p["rho1"], p["cp1"], p["mu1"], p["k1"], p["rf1"]
-        Gs, tsi, tso, rhos, cps, mus, ks, rfs = G2, t2i, t2o, p["rho2"], p["cp2"], p["mu2"], p["k2"], p["rf2"]
+        Gt, tti, tto, tmt, rhot, cpt, mut, kt, rft = G1, t1i, t1o, tm1, pr1["rho"], pr1["cp"], pr1["mu"], pr1["k"], p["rf1"]
+        Gs, tsi, tso, tms, rhos, cps, mus, ks, rfs = G2, t2i, t2o, tm2, pr2["rho"], pr2["cp"], pr2["mu"], pr2["k"], p["rf2"]
         flt, fls, pt_op, ps_op, ct, cs = p.get("fl1",""), p.get("fl2",""), p.get("pop1",0.6), p.get("pop2",0.6), p.get("c1",30), p.get("c2",30)
     else:
-        Gs, tsi, tso, rhos, cps, mus, ks, rfs = G1, t1i, t1o, p["rho1"], p["cp1"], p["mu1"], p["k1"], p["rf1"]
-        Gt, tti, tto, rhot, cpt, mut, kt, rft = G2, t2i, t2o, p["rho2"], p["cp2"], p["mu2"], p["k2"], p["rf2"]
+        Gs, tsi, tso, tms, rhos, cps, mus, ks, rfs = G1, t1i, t1o, tm1, pr1["rho"], pr1["cp"], pr1["mu"], pr1["k"], p["rf1"]
+        Gt, tti, tto, tmt, rhot, cpt, mut, kt, rft = G2, t2i, t2o, tm2, pr2["rho"], pr2["cp"], pr2["mu"], pr2["k"], p["rf2"]
         fls, flt, ps_op, pt_op, cs, ct = p.get("fl1",""), p.get("fl2",""), p.get("pop1",0.6), p.get("pop2",0.6), p.get("c1",30), p.get("c2",30)
 
     dyt_eff = int(p["dy_tube"]) if p.get("dy_tube") else u["dyt"]
@@ -73,31 +110,45 @@ def calc_hydraulics_and_k(u, p, G1, t1i, t1o, G2, t2i, t2o):
         dpw = (2.0 + 0.6 * mr) * (rhos * ww ** 2 / 2.0) * Rl
         dps_bun, dps_baf, dps_noz = (u["nb"]-1)*dpbi*Rb*Rl, u["nb"]*dpw + 2.0*dpbi*Rb*0.92, 3.0*(rhos*wsn**2/2.0)
         dps = dps_bun + dps_baf + dps_noz
-    at, as_ = Nut0 * kt / din, Nus0 * ks / dout
+    at0, as0 = Nut0 * kt / din, Nus0 * ks / dout
     _, k_wall, _ = MATERIALS.get(p["mat"], ("", 45.0, 1.0))
-    phi_t, phi_s, tw_t, tw_s = 1.0, 1.0, 0.5*(tti+tto), 0.5*(tsi+tso)
+    rm_th, rf_th = (u["w"] / 1000.0) / k_wall, rft + rfs
+    phi_t, phi_s, prw_t, prw_s = 1.0, 1.0, Prt, Prs
+    at, as_ = at0, as0
+    K = 1.0 / (1.0 / as_ + rm_th + rf_th + (1.0 / at) * (dout / din))
+    tw_t, tw_s = tmt, tms
+    iter_log = [dict(it=0, tw_t=round(tmt,2), tw_s=round(tms,2), prw_t=round(Prt,2), prw_s=round(Prs,2),
+                     phi_t=1.0, phi_s=1.0, at=round(at,1), as_=round(as_,1), K=round(K,2))]
 
     if p.get("use_visc_corr") and flt and fls and not flt.startswith("0") and not fls.startswith("0"):
-        K0 = 1.0 / (1.0 / as_ + (u["w"] / 1000.0) / k_wall + rft + rfs + (1.0 / at) * (dout / din))
-        tm_t, tm_s = 0.5 * (tti + tto), 0.5 * (tsi + tso)
-        q_fl = K0 * abs(tm_t - tm_s)
-        tw_t = tm_t - q_fl / at if tm_t > tm_s else tm_t + q_fl / at
-        tw_s = tm_s + q_fl / as_ if tm_t > tm_s else tm_s - q_fl / as_
-        pwt, pws = get_props(flt, tw_t, pt_op, ct), get_props(fls, tw_s, ps_op, cs)
-        phi_t = max(0.6, min(1.4, (Prt / (pwt["cp"] * pwt["mu"] / pwt["k"])) ** 0.25))
-        phi_s = max(0.6, min(1.4, (Prs / (pws["cp"] * pws["mu"] / pws["k"])) ** 0.25))
-        at *= phi_t
-        as_ *= phi_s
+        for it in range(1, 11):
+            K_prev = K
+            q_fl = K * dt_use
+            sgn = 1.0 if tmt > tms else -1.0
+            tw_t = tmt - sgn * (q_fl / at) * (dout / din)
+            tw_s = tms + sgn * (q_fl / as_)
+            pwt, pws = get_props(flt, tw_t, pt_op, ct), get_props(fls, tw_s, ps_op, cs)
+            prw_t = pwt["cp"] * pwt["mu"] / pwt["k"]
+            prw_s = pws["cp"] * pws["mu"] / pws["k"]
+            phi_t = max(0.6, min(1.4, (Prt / prw_t) ** 0.25))
+            phi_s = max(0.6, min(1.4, (Prs / prw_s) ** 0.25))
+            at, as_ = at0 * phi_t, as0 * phi_s
+            K = 1.0 / (1.0 / as_ + rm_th + rf_th + (1.0 / at) * (dout / din))
+            iter_log.append(dict(it=it, tw_t=round(tw_t,2), tw_s=round(tw_s,2), prw_t=round(prw_t,2), prw_s=round(prw_s,2),
+                                 phi_t=round(phi_t,4), phi_s=round(phi_s,4), at=round(at,1), as_=round(as_,1), K=round(K,2)))
+            if abs(K - K_prev) / max(K_prev, 1e-6) < 1e-4:
+                break
 
-    rs_th, rt_th, rm_th, rf_th = 1.0 / as_, (1.0 / at) * (dout / din), (u["w"] / 1000.0) / k_wall, rft + rfs
+    rs_th, rt_th = 1.0 / as_, (1.0 / at) * (dout / din)
     R_tot = rs_th + rt_th + rm_th + rf_th
-    K = 1.0 / R_tot
     steps = dict(
-        din=din, dout=dout, wtn=wtn, wsn=wsn, Ret=Ret, Prt=Prt, Nut0=Nut0, lf=lf, phi_t=phi_t,
-        dpt_tr=dpt_tr, dpt_loc=dpt_loc, dpt_noz=dpt_noz,
-        Res=Res, Prs=Prs, Nus0=Nus0, mr=mr, phi_s=phi_s,
+        din=din, dout=dout, wtn=wtn, wsn=wsn, Ret=Ret, Prt=Prt, Nut0=Nut0, at0=at0, lf=lf,
+        phi_t=phi_t, prw_t=prw_t, dpt_tr=dpt_tr, dpt_loc=dpt_loc, dpt_noz=dpt_noz,
+        Res=Res, Prs=Prs, Nus0=Nus0, as0=as0, mr=mr, phi_s=phi_s, prw_s=prw_s,
         dps_bun=dps_bun, dps_baf=dps_baf, dps_noz=dps_noz,
-        k_wall=k_wall, rs_th=rs_th, rt_th=rt_th, rm_th=rm_th, rf_th=rf_th, R_tot=R_tot, tw_t=tw_t, tw_s=tw_s
+        k_wall=k_wall, rs_th=rs_th, rt_th=rt_th, rm_th=rm_th, rf_th=rf_th, R_tot=R_tot,
+        tw_t=tw_t, tw_s=tw_s, tmt=tmt, tms=tms, tm1=tm1, tm2=tm2, dt_ratio=dt_ratio, tm_rule=tm_rule,
+        iter_log=iter_log
     )
     extra = dict(
         K_clean=round(1.0 / (rs_th + rt_th + rm_th), 1), dys_eff=dys_eff, dyt_eff=dyt_eff,
@@ -105,7 +156,6 @@ def calc_hydraulics_and_k(u, p, G1, t1i, t1o, G2, t2i, t2o):
         steps=steps
     )
     return K, at, as_, wt, ws, dpt, dps, tti, tto, tsi, tso, extra
-
 def solve_unit(u, p, bal, rating_mode=False):
     flow = p.get("flow_type", "counter")
     if flow == "co" and u["z"] > 1 and not rating_mode: return None
@@ -118,54 +168,53 @@ def solve_unit(u, p, bal, rating_mode=False):
     lmtd, ft, dt_info = lmtd_ft(bal["t1_in"], bal["t1_out"], bal["t2_in"], bal["t2_out"], u["z"], flow)
     if ft < 0.75 and not rating_mode: return None
     ft = max(ft, 0.5)
+    dt_eff = lmtd * ft
 
     K, at, as_, wt, ws, dpt, dps, tti, tto, tsi, tso, extra = calc_hydraulics_and_k(
-        u, p, bal["G1"], bal["t1_in"], bal["t1_out"], bal["G2"], bal["t2_in"], bal["t2_out"]
+        u, p, bal["G1"], bal["t1_in"], bal["t1_out"], bal["G2"], bal["t2_in"], bal["t2_out"], dt_eff, dt_info
     )
-    extra["steps"].update(lmtd=lmtd, ft=ft, **dt_info)
-    Freq = Q / (K * lmtd * ft)
-    mrg = (u["F"] - Freq) / Freq * 100.0
+    k_min, k_max, k_desc = get_prelim_k(p.get("fl1",""), p["rho1"], p["mu1"], p.get("fl2",""), p["rho2"], p["mu2"])
+    f_prelim0 = Q / (k_min * lmtd)
+    f_prelim1 = Q / (k_min * dt_eff)
+    st = extra["steps"]
+    re_scr = screen_prelim_re(extra["Gt"], extra["rhot"], extra["mut"], st["din"], f_prelim1)
+    st.update(lmtd=lmtd, ft=ft, **dt_info, k_min=k_min, k_max=k_max, k_desc=k_desc,
+              f_prelim0=f_prelim0, f_prelim1=f_prelim1, re_scr=re_scr)
 
+    Freq = Q / (K * dt_eff)
+    mrg = (u["F"] - Freq) / Freq * 100.0
     if not rating_mode:
         if not (p["min_margin"] <= mrg <= p["max_margin"]): return None
         if dpt / 1000.0 > p["max_dp_t"] or dps / 1000.0 > p["max_dp_s"]: return None
 
-    tm_t, tm_s = 0.5 * (tti + tto), 0.5 * (tsi + tso)
-    q_flux = K * lmtd * ft
-    t_tube_wall = tm_t - q_flux / at if tm_t > tm_s else tm_t + q_flux / at
-    ok_t11, dt_allow, dt_act = check_table11(u["D"], Py, p["mat"], t_tube_wall, tm_s)
-
+    ok_t11, dt_allow, dt_act = check_table11(u["D"], Py, p["mat"], st["tw_t"], st["tms"])
     req_type, warns = p["unit_type"], []
     if req_type in ("AUTO_T", "AUTO_X"):
         base_n, base_k = ("ТН", "ТК") if req_type == "AUTO_T" else ("ХН", "ХК")
-        if ok_t11: chosen_type = base_n
-        elif p["p_des_s"] <= TK_MAX_SHELL_P + 1e-6: chosen_type = base_k
-        else:
-            chosen_type = base_k
-            warns.append(f"⚠ Δt_ст={dt_act}°C > доп. и P_корп={p['p_des_s']}>{TK_MAX_SHELL_P} МПа: нужен ТП (ГОСТ 15119 / ТУ 3612-024, Табл. 11)")
+        chosen_type = base_n if ok_t11 else base_k
+        if not ok_t11 and p["p_des_s"] > TK_MAX_SHELL_P + 1e-6:
+            warns.append(f"⚠ Δt_ст={dt_act}°C > доп. и P_корп={p['p_des_s']}>{TK_MAX_SHELL_P} МПа: нужен ТП (ГОСТ 15119 / ТУ 3612-024)")
     else:
         chosen_type = req_type
         if chosen_type in ("ТН", "ХН") and not ok_t11:
-            warns.append(f"⚠ Δt_ст={dt_act}°C > доп.{dt_allow}°C: нужен ТК/ХК или ТП (ТУ 3612-024-00220302-02, Табл. 11)")
+            warns.append(f"⚠ Δt_ст={dt_act}°C > доп.{dt_allow}°C: нужен ТК/ХК или ТП (ТУ 3612-024, Табл. 11)")
         if chosen_type in ("ТК", "ХК") and p["p_des_s"] > TK_MAX_SHELL_P + 1e-6:
-            warns.append(f"⚠ Для ТК/ХК макс P_корп={TK_MAX_SHELL_P} МПа: нужен ТП (ТУ 3612-024-00220302-02, Табл. 1 / ГОСТ 15119)")
+            warns.append(f"⚠ Для ТК/ХК макс P_корп={TK_MAX_SHELL_P} МПа: нужен ТП (ТУ 3612-024, Табл. 1)")
 
     if flow == "co" and u["z"] > 1: warns.append("⚠ Прямоток допустим только при z=1 (Дытнерский, гл. 2)")
     if chosen_type not in u["types"]:
         if not rating_mode: return None
-        warns.append(f"⚠ Типоразмер не входит в сортамент {chosen_type} (ТУ 3612-024-00220302-02, Табл. 2–6)")
+        warns.append(f"⚠ Типоразмер не входит в сортамент {chosen_type} (ТУ 3612-024, Табл. 2–6)")
     if chosen_type in ("ТК", "ХК") and p["orient"] == "В":
-        warns.append("⚠ Аппараты ТК/ХК с компенсатором изготавливаются только горизонтальными Г (ТУ 3612-024-00220302-02, п. 1.2)")
-    if not valid_pys: warns.append(f"⚠ P_расч={p_req} МПа > макс Py={Py} МПа (ТУ 3612-024-00220302-02, Табл. 1)")
+        warns.append("⚠ Аппараты ТК/ХК изготавливаются только горизонтальными Г (ТУ 3612-024, п. 1.2)")
+    if not valid_pys: warns.append(f"⚠ P_расч={p_req} МПа > макс Py={Py} МПа (ТУ 3612-024, Табл. 1)")
 
     model, ins_warn = format_tu_name(u["D"], chosen_type, p["orient"], Py, p["mat"], u["dt"], u["L"], u["z"], p["climate"], p.get("ins_mode", "auto"), max(tsi, tso), min(tsi, tso))
     if ins_warn: warns.append(ins_warn)
-
     return dict(idx=u["idx"], model=model, F_cat=u["F"], F_req=round(Freq, 2), margin=round(mrg, 1), K=round(K, 1),
-                lmtd_corr=round(lmtd * ft, 2), alpha_t=round(at, 0), alpha_s=round(as_, 0), wt=round(wt, 2), ws=round(ws, 2),
+                lmtd_corr=round(dt_eff, 2), alpha_t=round(at, 0), alpha_s=round(as_, 0), wt=round(wt, 2), ws=round(ws, 2),
                 dp_t=round(dpt / 1000.0, 2), dp_s=round(dps / 1000.0, 2), dt_wall=f"{dt_act}/{dt_allow}", warn="; ".join(warns),
                 tti=tti, tto=tto, tsi=tsi, tso=tso, geo=u, extra=extra)
-
 def simulate_unit(u, p):
     flow = p.get("flow_type", "counter")
     G1, t1i, G2, t2i = float(p["G1"]), float(p["t1_in"]), float(p["G2"]), float(p["t2_in"])

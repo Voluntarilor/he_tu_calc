@@ -91,6 +91,31 @@ TABLE_11 = {
 }
 
 TK_MAX_SHELL_P = 1.6
+PRELIM_K_TABLE = {
+    ("water", "water"): (800, 1750, "Вода — вода (Дытнерский, табл. V.1)"),
+    ("water", "org"): (300, 850, "Вода — маловязкая органическая жидкость"),
+    ("water", "oil"): (115, 350, "Вода — вязкое масло / нефтепродукт"),
+    ("water", "gas"): (15, 60, "Вода — газ / воздух при низком давлении"),
+    ("org", "org"): (200, 500, "Органическая жидкость — органическая жидкость"),
+    ("org", "oil"): (90, 250, "Органическая жидкость — вязкое масло"),
+    ("org", "gas"): (15, 50, "Органическая жидкость — газ / воздух"),
+    ("oil", "oil"): (50, 170, "Вязкое масло — вязкое масло"),
+    ("oil", "gas"): (10, 40, "Вязкое масло — газ / воздух"),
+    ("gas", "gas"): (10, 35, "Газ — газ"),
+}
+
+def _classify_fluid(name, rho, mu):
+    nm = (name or "").lower()
+    if rho < 50.0 or any(k in nm for k in ("air", "воздух", "gas", "газ", "nitrogen", "азот", "co2", "steam", "пар", "hydrogen")):
+        return "gas"
+    if any(k in nm for k in ("water", "вода", "brine", "рассол")) and mu <= 0.002:
+        return "water"
+    return "oil" if mu >= 0.005 else "org"
+
+def get_prelim_k(fl1, rho1, mu1, fl2, rho2, mu2):
+    c1, c2 = _classify_fluid(fl1, rho1, mu1), _classify_fluid(fl2, rho2, mu2)
+    pair = tuple(sorted((c1, c2), key=lambda x: ("water", "org", "oil", "gas").index(x)))
+    return PRELIM_K_TABLE.get(pair, (200, 600, "Жидкость — жидкость (ориентировочно)"))
 
 def test_pressure_gost34347(p_des_mpa, t_des_c, mat_code):
     _, _, s_ratio = MATERIALS.get(mat_code, ("Сталь", 45.0, 1.0))
