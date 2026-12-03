@@ -1,224 +1,155 @@
-<!doctype html><html><head><meta charset="utf-8"><title>ТУ 3612-024-00220302-02</title>
+<!doctype html><html><head><meta charset="utf-8"><title>ТУ 3612-024-00220302-02 — Расчет теплообменников</title>
 <style>
-body{font-family:sans-serif;margin:14px;background:#e9edf2;font-size:12px}
-.top,.mid{display:grid;grid-template-columns:1fr 1fr 310px;gap:10px;margin-bottom:8px}
-.hot{background:#e5534b;color:#fff;padding:10px;border-radius:6px}
-.cold{background:#2b6cb0;color:#fff;padding:10px;border-radius:6px}
-.mech{background:#6c757d;color:#fff;padding:10px;border-radius:6px}
-.box{background:#fff;padding:8px;border-radius:6px;border:1px solid #ccc}
-.row{display:grid;grid-template-columns:110px 1fr 76px 22px;gap:4px;align-items:center;margin-bottom:5px}
-.row2{display:grid;grid-template-columns:125px 1fr;gap:5px;align-items:center;margin-bottom:5px}
-input,select{padding:4px;border:1px solid #bbb;border-radius:3px;font-size:12px;width:100%;box-sizing:border-box}
-.clr{background:#b00020;color:#fff;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer;font-weight:bold;padding:0}
-button.act{padding:8px 14px;background:#0b5ed7;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:bold;margin-right:4px}
-.err{color:#b00020;background:#fdecea;padding:8px;margin-top:8px;font-weight:bold;border-radius:4px}
-.warn{color:#b00020;font-weight:bold}
-table{width:100%;border-collapse:collapse;margin-top:10px;background:#fff;font-size:12px}
-th,td{padding:5px;border:1px solid #ccc;text-align:right}th{background:#dde4ec}td:first-child,th:first-child{text-align:left}
+body{font-family:Segoe UI,Arial,sans-serif;font-size:12.5px;margin:12px;background:#f4f6f9;color:#111}
+h2{margin:0 0 10px;font-size:17px;color:#0b3d91}
+.grid{display:grid;grid-template-columns:1fr 1fr 310px;gap:10px;margin-bottom:10px}
+.box{background:#fff;border:1px solid #ced4da;border-radius:6px;padding:9px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.box h3{margin:0 0 7px;font-size:13.5px;border-bottom:1px solid #dee2e6;padding-bottom:4px;display:flex;justify-content:space-between;align-items:center}
+.row{display:grid;grid-template-columns:125px 1fr 68px 22px;gap:4px;align-items:center;margin-bottom:4px}
+.row2{display:grid;grid-template-columns:145px 1fr 1fr;gap:4px;align-items:center;margin-bottom:4px}
+input,select{padding:3.5px 5px;border:1px solid #adb5bd;border-radius:4px;font-size:12px;width:100%;box-sizing:border-box}
+button.clr{padding:2px 5px;background:#e9ecef;border:1px solid #ced4da;border-radius:3px;cursor:pointer;font-weight:bold}
+button.sm{padding:2px 7px;font-size:11px;background:#0d6efd;color:#fff;border:none;border-radius:3px;cursor:pointer}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.btns button{padding:7px 14px;font-weight:bold;border:none;border-radius:5px;cursor:pointer;color:#fff;font-size:12.5px}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:12px}
+th,td{border:1px solid #ccc;padding:5px 7px;text-align:center}
+th{background:#e9ecef;position:sticky;top:0}
 tbody tr:hover{background:#eef5ff;cursor:pointer}
-.modal{display:none;position:fixed;inset:0;background:#0007;align-items:center;justify-content:center;z-index:99}
-.mwin{background:#d4d0c8;border:2px solid #404040;width:620px;padding:12px;box-shadow:4px 4px 12px #0006}
-.tabs button{padding:5px 10px;border:1px solid #888;background:#e4e4e4;cursor:pointer}.tabs button.on{background:#fff;font-weight:bold;border-bottom:none}.tabs button:disabled{opacity:.45;cursor:not-allowed}
-.tabp{background:#fff;border:1px solid #888;padding:8px;min-height:130px}
+tbody tr.sel-row td{background:#cfe2ff !important;font-weight:600;border-top:2px solid #0b5ed7;border-bottom:2px solid #0b5ed7}
+.err{background:#f8d7da;color:#842029;padding:8px;border-radius:5px;border:1px solid #f5c2c7;margin:6px 0}
+.warn{color:#994d00;font-size:11px;text-align:left}
+dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;width:92%;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.tabs{display:flex;gap:4px;margin:8px 0}.tabs button{padding:4px 10px;border:1px solid #bbb;background:#eee;cursor:pointer;border-radius:4px}
+.tabs button.act{background:#0d6efd;color:#fff;border-color:#0d6efd}
 </style></head><body>
-<datalist id="fl_dl"></datalist>
-<div class="top">
-<div class="hot">
-  <div style="display:flex;justify-content:space-between"><b>Горячий поток (1)</b>
-    <span><label><input type="radio" name="ph1" value="1" checked style="width:auto">Single</label> <label><input type="radio" name="ph1" value="2" style="width:auto">Two</label></span></div>
-  <div class="row2" style="margin-top:6px"><span>Среда (поиск):</span><div style="display:flex;gap:3px"><input id="fl1" list="fl_dl" value="Water — Вода / Пар (Water)" onchange="onFluid(1)"><button class="clr" onclick="clr('fl1');fl1.focus()">×</button><button onclick="openModal(1)" style="width:auto;padding:2px 5px">Свойства</button></div></div>
-  <div class="row2" id="box_c1" style="display:none"><span id="lbl_c1">Концентрация (%):</span><input id="c1" value="30" onchange="onFluid(1)"></div>
-  <div class="row"><span>Расход G1:</span><input id="G1" value="6.0"><select id="uG1" data-prev="kg/s" onchange="conv(this,'G1','flow')"><option>kg/s</option><option>kg/h</option><option>t/h</option><option>g/s</option></select><button class="clr" onclick="clr('G1')">×</button></div>
-  <div class="row"><span>T1 вход:</span><input id="t1_in" value="90.0"><select id="ut1i" data-prev="C" onchange="conv(this,'t1_in','temp')"><option value="C">°C</option><option value="K">K</option><option value="F">°F</option></select><button class="clr" onclick="clr('t1_in')">×</button></div>
-  <div class="row"><span>T1 выход:</span><input id="t1_out" value="70.0"><select id="ut1o" data-prev="C" onchange="conv(this,'t1_out','temp')"><option value="C">°C</option><option value="K">K</option><option value="F">°F</option></select><button class="clr" onclick="clr('t1_out')">×</button></div>
-  <div class="row"><span>Макс ΔP1:</span><input id="dp1" value="50"><select id="udp1" data-prev="kPa" onchange="conv(this,'dp1','pres')"><option>kPa</option><option>bar</option><option>MPa</option><option>kg/cm2</option></select><span></span></div>
-  <div class="row"><span>P раб. 1:</span><input id="pop1" value="0.6" onchange="onFluid(1)"><select id="upop1" data-prev="MPa" onchange="conv(this,'pop1','pres')"><option>MPa</option><option>bar</option><option>kPa</option></select><span></span></div>
-  <div class="row2"><span>Загрязн. r1 (TEMA):</span><div style="display:flex;gap:4px"><select id="tf1" onchange="onFoul(1)" style="width:62%"></select><input id="rf1" value="0.00035" style="width:38%"></div></div>
-  <div id="air1" style="font-size:11px;margin-top:3px"></div>
-</div>
-<div class="cold">
-  <div style="display:flex;justify-content:space-between"><b>Холодный поток (2)</b>
-    <span><label><input type="radio" name="ph2" value="1" checked style="width:auto">Single</label> <label><input type="radio" name="ph2" value="2" style="width:auto">Two</label></span></div>
-  <div class="row2" style="margin-top:6px"><span>Среда (поиск):</span><div style="display:flex;gap:3px"><input id="fl2" list="fl_dl" value="Water — Вода / Пар (Water)" onchange="onFluid(2)"><button class="clr" onclick="clr('fl2');fl2.focus()">×</button><button onclick="openModal(2)" style="width:auto;padding:2px 5px">Свойства</button></div></div>
-  <div class="row2" id="box_c2" style="display:none"><span id="lbl_c2">Концентрация (%):</span><input id="c2" value="30" onchange="onFluid(2)"></div>
-  <div class="row"><span>Расход G2:</span><input id="G2" value="2.1866"><select id="uG2" data-prev="kg/s" onchange="conv(this,'G2','flow')"><option>kg/s</option><option>kg/h</option><option>t/h</option><option>g/s</option></select><button class="clr" onclick="clr('G2')">×</button></div>
-  <div class="row"><span>t2 вход:</span><input id="t2_in" value="5.0"><select id="ut2i" data-prev="C" onchange="conv(this,'t2_in','temp')"><option value="C">°C</option><option value="K">K</option><option value="F">°F</option></select><button class="clr" onclick="clr('t2_in')">×</button></div>
-  <div class="row"><span>t2 выход:</span><input id="t2_out" value="60.0"><select id="ut2o" data-prev="C" onchange="conv(this,'t2_out','temp')"><option value="C">°C</option><option value="K">K</option><option value="F">°F</option></select><button class="clr" onclick="clr('t2_out')">×</button></div>
-  <div class="row"><span>Макс ΔP2:</span><input id="dp2" value="50"><select id="udp2" data-prev="kPa" onchange="conv(this,'dp2','pres')"><option>kPa</option><option>bar</option><option>MPa</option><option>kg/cm2</option></select><span></span></div>
-  <div class="row"><span>P раб. 2:</span><input id="pop2" value="0.6" onchange="onFluid(2)"><select id="upop2" data-prev="MPa" onchange="conv(this,'pop2','pres')"><option>MPa</option><option>bar</option><option>kPa</option></select><span></span></div>
-  <div class="row2"><span>Загрязн. r2 (TEMA):</span><div style="display:flex;gap:4px"><select id="tf2" onchange="onFoul(2)" style="width:62%"></select><input id="rf2" value="0.00035" style="width:38%"></div></div>
-  <div id="air2" style="font-size:11px;margin-top:3px"></div>
-</div>
-<div class="box"><b>Temperature Graph (°C)</b><div id="svg_wrap"></div></div>
-</div>
-<div class="mid">
-<div class="box">
-  <div class="row"><span>Мощность Q:</span><input id="Q_kw" placeholder="Авто"><select id="uQ" data-prev="kW" onchange="conv(this,'Q_kw','pow')"><option>kW</option><option>W</option><option>Gcal/h</option><option>kcal/h</option></select><button class="clr" onclick="clr('Q_kw')">×</button></div>
-  <div class="row2"><span>Режим расчета:</span><select id="calc_mode"><option value="design">Подбор (Design)</option><option value="rating">Поверочный (Rating)</option><option value="sim">Симуляция (0% запас)</option></select></div>
-  <div class="row2"><span>Аппарат (Rating/Sim):</span><div style="display:grid;grid-template-columns:1fr 1.1fr 0.8fr 0.7fr;gap:3px"><select id="sel_D" title="D кожуха, мм" onchange="syncCat('D')"></select><select id="sel_dt" title="Труба d×s, мм" onchange="syncCat('dt')"></select><select id="sel_L" title="Длина L, м" onchange="syncCat('L')"></select><select id="sel_z" title="Ходы z" onchange="syncCat('z')"></select></div></div>
-  <div class="row2"><span>Выбранный (F кат.):</span><input id="sel_preview" readonly style="background:#f5f7fa;font-weight:bold"></div>
-  <div class="row2"><span>Методика / Схема:</span><div style="display:flex;gap:4px"><select id="method"><option value="dytnerskiy">Дытнерский</option><option value="bell">Bell-Delaware</option></select><select id="flow_type"><option value="counter">Противоток</option><option value="co">Прямоток</option></select><select id="hot_side"><option value="tube">Гор. в трубах</option><option value="shell">Гор. в межтр.</option></select></div></div>
-</div>
-<div class="box">
-  <div class="row2"><span>Тип ТУ:</span><select id="unit_type"><option value="AUTO_T">Авто: ТН / ТК (Табл.11)</option><option value="AUTO_X">Авто: ХН / ХК (Табл.11)</option><option>ТН</option><option>ТК</option><option>ХН</option><option>ХК</option></select></div>
-  <div class="row2"><span>Исполн. / Матер.:</span><div style="display:flex;gap:4px"><select id="orient"><option value="Г">Г</option><option value="В">В</option></select><select id="mat"></select><select id="climate"><option>У</option><option>УХЛ</option><option>Т</option></select></div></div>
-  <div class="row2"><span>Изоляция (-И):</span><select id="ins_mode"><option value="auto">Авто (>50°C или <5°C)</option><option value="yes">Да (-И)</option><option value="no">Нет (без изоляции)</option></select></div>
-  <div class="row2"><span>Запас F мин/макс %:</span><div style="display:flex;gap:4px"><input id="min_margin" value="5"><input id="max_margin" value="50"></div></div>
-  <div class="row2"><span>Ряды / Вязк. стенки:</span><div style="display:flex;gap:4px;align-items:center"><select id="use_tu_rows" style="width:55%"><option value="1">Из ТУ (nrows)</option><option value="0">Дытнерский</option></select><label style="white-space:nowrap"><input type="checkbox" id="use_visc" checked style="width:auto">(Pr/Pr_ст)^0.25</label></div></div>
-</div>
-<div class="mech">
-  <b>Расчетные параметры (ГОСТ 34347)</b>
-  <div class="row2" style="margin-top:5px"><span>P расч. труб / кожух:</span><div style="display:flex;gap:4px"><input id="p_des_t" value="1.0" title="P расч. труб, МПа"><input id="p_des_s" value="1.0" title="P расч. кожуха, МПа"></div></div>
-  <div class="row2"><span>T расч. / P исп. (МПа):</span><div style="display:flex;gap:4px"><input id="t_des" value="120" title="T расч., °C"><input id="p_test" value="1.43" readonly style="background:#eee;font-weight:bold" title="P исп. ГОСТ 34347"></div></div>
-  <div class="row2"><span>Штуцер Dy корп/труб:</span><div style="display:flex;gap:4px"><input id="dy_shell" placeholder="Авто (ТУ)"><input id="dy_tube" placeholder="Авто (ТУ)"></div></div>
-  <div class="row2"><span>Позиция / Назнач.:</span><div style="display:flex;gap:4px"><input id="item_no" value="E-101" style="width:35%"><input id="service" value="Подогреватель / Cooler" style="width:65%"></div></div>
-</div>
-</div>
-<button class="act" onclick="run()">Рассчитать</button>
-<button class="act" onclick="exp()" style="background:#198754">Скачать CSV</button>
-<button class="act" onclick="smodal.style.display='flex'" style="background:#495057">Калькулятор пара (P ↔ T)</button>
-<button class="act" onclick="openDatasheet()" style="background:#6f42c1">Datasheet (EN / RU)</button>
-<button class="act" onclick="openReport('/calcsheet')" style="background:#fd7e14">Расчет по шагам</button>
-
-<div id="msg"></div><div id="out"></div>
-
-<div id="fmodal" class="modal"><div class="mwin">
-  <div style="background:#0054e3;color:#fff;padding:4px 8px;font-weight:bold;margin:-12px -12px 10px">Custom Fluid Form — Поток <span id="m_idx">1</span></div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px">
-    <div><div class="row2"><span>Fluid Name:</span><input id="cf_name" value="Custom Fluid"></div>
-      <div class="row2"><span>Fluid State:</span><select id="cf_state" onchange="onStateChange()"><option>All Liquid</option><option>All Vapor</option><option>Two Phase</option></select></div></div>
-    <div><span>Comment:</span><textarea id="cf_comm" rows="2" style="width:100%"></textarea></div>
+<h2>Тепловой и гидравлический расчет кожухотрубчатых теплообменников (ТУ 3612-024-00220302-02 / ГОСТ 34347)</h2>
+<div class="grid">
+  <div class="box">
+    <h3><span>Горячий поток (1)</span><button class="sm" onclick="openFluidModal(1)">+ Свойства</button></h3>
+    <div class="row"><label>Среда (поиск):</label><input id="fl1" list="fl_list" value="Water — Вода / Пар (Water)" onchange="onFluid(1)"><span></span><button class="clr" onclick="fl1.value=''">×</button></div>
+    <div class="row" id="c1_row" style="display:none"><label>Концентрация (%):</label><input id="c1" type="number" value="30" onchange="onFluid(1)"><span>%</span><span></span></div>
+    <div class="row"><label>Расход G1:</label><input id="G1" value="6.0"><select id="uG1"><option>kg/s</option><option>kg/h</option><option>t/h</option><option>g/s</option></select><button class="clr" onclick="G1.value=''">×</button></div>
+    <div class="row"><label>T1 вход:</label><input id="t1_in" value="90.0"><select id="ut1i"><option>°C</option><option>K</option><option>°F</option></select><button class="clr" onclick="t1_in.value=''">×</button></div>
+    <div class="row"><label>T1 выход:</label><input id="t1_out" value="70.0"><select id="ut1o"><option>°C</option><option>K</option><option>°F</option></select><button class="clr" onclick="t1_out.value=''">×</button></div>
+    <div class="row"><label>Макс ΔP1:</label><input id="dp1" value="50"><select id="udp1"><option>kPa</option><option>bar</option><option>MPa</option><option>kg/cm2</option></select><span></span></div>
+    <div class="row"><label>P раб. 1:</label><input id="pop1" value="0.6"><select id="upop1"><option>MPa</option><option>bar</option><option>kPa</option></select><span></span></div>
+    <div class="row"><label>Загрязн. r1 (TEMA):</label><select id="rf_sel1" onchange="if(this.value)rf1.value=this.value"></select><input id="rf1" value="0.00035"><span></span></div>
   </div>
-  <div class="tabs"><button id="tb0" class="on" onclick="swTab(0)">Liquid Properties</button><button id="tb1" onclick="swTab(1)" disabled>Vapor Properties</button><button id="tb2" onclick="swTab(2)" disabled>Bulk Properties</button></div>
-  <div id="tp0" class="tabp"><table id="tbl_liq"><tr><th>T (°C)</th><th>Density (kg/m³)</th><th>Viscosity (cP)</th><th>Heat Cap. kJ/(kg·°C)</th><th>Thermal Cond. W/(m·°C)</th></tr>
-    <tr><td><input value="20"></td><td><input value="998"></td><td><input value="1.0"></td><td><input value="4.18"></td><td><input value="0.60"></td></tr>
-    <tr><td><input value="80"></td><td><input value="972"></td><td><input value="0.35"></td><td><input value="4.20"></td><td><input value="0.67"></td></tr></table>
-    <button onclick="addRow('tbl_liq')" style="margin-top:5px">+ Строка T</button></div>
-  <div id="tp1" class="tabp" style="display:none"><table id="tbl_vap"><tr><th>T (°C)</th><th>Density (kg/m³)</th><th>Viscosity (cP)</th><th>Heat Cap. kJ/(kg·°C)</th><th>Thermal Cond. W/(m·°C)</th></tr>
-    <tr><td><input value="100"></td><td><input value="0.6"></td><td><input value="0.012"></td><td><input value="2.08"></td><td><input value="0.025"></td></tr></table>
-    <button onclick="addRow('tbl_vap')" style="margin-top:5px">+ Строка T</button></div>
-  <div id="tp2" class="tabp" style="display:none"><p>Энтальпия / паросодержание (резерв для 2-фазного модуля).</p></div>
-  <div style="display:flex;justify-content:space-between;margin-top:10px">
-    <button onclick="saveCustomDB()">Save to DB...</button>
-    <div><button onclick="applyModal()" style="font-weight:bold;padding:4px 16px">OK</button> <button onclick="closeModal()">Cancel</button></div>
+  <div class="box">
+    <h3><span>Холодный поток (2)</span><button class="sm" onclick="openFluidModal(2)">+ Свойства</button></h3>
+    <div class="row"><label>Среда (поиск):</label><input id="fl2" list="fl_list" value="Water — Вода / Пар (Water)" onchange="onFluid(2)"><span></span><button class="clr" onclick="fl2.value=''">×</button></div>
+    <div class="row" id="c2_row" style="display:none"><label>Концентрация (%):</label><input id="c2" type="number" value="30" onchange="onFluid(2)"><span>%</span><span></span></div>
+    <div class="row"><label>Расход G2:</label><input id="G2" value=""><select id="uG2"><option>kg/s</option><option>kg/h</option><option>t/h</option><option>g/s</option></select><button class="clr" onclick="G2.value=''">×</button></div>
+    <div class="row"><label>t2 вход:</label><input id="t2_in" value="5.0"><select id="ut2i"><option>°C</option><option>K</option><option>°F</option></select><button class="clr" onclick="t2_in.value=''">×</button></div>
+    <div class="row"><label>t2 выход:</label><input id="t2_out" value="60.0"><select id="ut2o"><option>°C</option><option>K</option><option>°F</option></select><button class="clr" onclick="t2_out.value=''">×</button></div>
+    <div class="row"><label>Макс ΔP2:</label><input id="dp2" value="50"><select id="udp2"><option>kPa</option><option>bar</option><option>MPa</option><option>kg/cm2</option></select><span></span></div>
+    <div class="row"><label>P раб. 2:</label><input id="pop2" value="0.6"><select id="upop2"><option>MPa</option><option>bar</option><option>kPa</option></select><span></span></div>
+    <div class="row"><label>Загрязн. r2 (TEMA):</label><select id="rf_sel2" onchange="if(this.value)rf2.value=this.value"></select><input id="rf2" value="0.00035"><span></span></div>
   </div>
-</div></div>
-
-<div id="smodal" class="modal"><div class="mwin" style="width:400px">
-  <div style="background:#343a40;color:#fff;padding:4px 8px;font-weight:bold;margin:-12px -12px 10px">Калькулятор насыщенного водяного пара</div>
-  <div class="row2"><span>Режим:</span><select id="sm_mode"><option value="P_to_T">По давлению P (МПа абс.) → T_нас</option><option value="T_to_P">По температуре T (°C) → P_нас</option></select></div>
-  <div class="row2"><span>Значение:</span><input id="sm_val" value="0.6"></div>
-  <button class="act" onclick="calcSteam()">Рассчитать</button> <button onclick="smodal.style.display='none'" style="padding:8px 12px">Закрыть</button>
-  <div id="sm_out" style="margin-top:10px;background:#fff;padding:8px;border:1px solid #888"></div>
-</div></div>
+  <div class="box"><h3>Temperature Graph (°C)</h3><div id="svg_wrap" style="text-align:center;color:#777;padding-top:40px">Нажмите «Рассчитать»</div></div>
+</div>
+<div class="grid">
+  <div class="box">
+    <div class="row"><label>Мощность Q:</label><input id="Q_kw" value=""><select id="uQ"><option>kW</option><option>W</option><option>Gcal/h</option><option>kcal/h</option></select><button class="clr" onclick="Q_kw.value=''">×</button></div>
+    <div class="row2"><label>Режим расчета:</label><select id="calc_mode"><option value="design">Подбор (Design)</option><option value="rating">Поверочный (Rating)</option><option value="sim">Симуляция (0% запас)</option></select><span></span></div>
+    <div class="row2"><label>Аппарат (Rating/Sim):</label><select id="unit_pick" style="grid-column:span 2" onchange="pickUnit(+this.value);highlightRow(+this.value)"></select></div>
+    <div class="row2"><label>Методика / Схема:</label><select id="method"><option value="dytnerskiy">Дытнерский</option><option value="bell">Bell-Delaware</option></select><select id="flow_type"><option value="counter">Противоток</option><option value="co">Прямоток</option></select></div>
+    <div class="row2"><label>Потоки / Тип ТУ:</label><select id="hot_side"><option value="tube">Гор. в трубах</option><option value="shell">Гор. в межтр.</option></select><select id="unit_type"><option value="AUTO_T">Авто: ТН / ТК (Табл.11)</option><option value="AUTO_X">Авто: ХН / ХК (Табл.11)</option><option value="ТН">ТН</option><option value="ТК">ТК</option><option value="ХН">ХН</option><option value="ХК">ХК</option></select></div>
+  </div>
+  <div class="box">
+    <div class="row2"><label>Исполн. / Матер.:</label><select id="orient"><option value="Г">Г (горизонт.)</option><option value="В">В (вертик.)</option></select><select id="mat"></select></div>
+    <div class="row2"><label>Климат / Изол. (-И):</label><select id="climate"><option>У</option><option>УХЛ</option><option>Т</option></select><select id="ins_mode"><option value="auto">Авто (>50°C или <5°C)</option><option value="yes">Да (-И)</option><option value="no">Нет (без изоляции)</option></select></div>
+    <div class="row2"><label>Запас F мин/макс %:</label><input id="min_margin" type="number" value="5"><input id="max_margin" type="number" value="50"></div>
+    <div class="row2"><label>Ряды / Вязк. стенки:</label><select id="use_tu_rows"><option value="1">Из ТУ (nrows)</option><option value="0">Дытнерский</option></select><label style="font-size:11.5px"><input id="use_visc" type="checkbox" checked style="width:auto"> (Pr/Pr_ст)^0.25</label></div>
+  </div>
+  <div class="box">
+    <h3>Расчетные параметры (ГОСТ 34347)</h3>
+    <div class="row2"><label>P расч. труб / кожух:</label><input id="p_des_t" type="number" step="0.1" value="1.0"><input id="p_des_s" type="number" step="0.1" value="1.0"></div>
+    <div class="row2"><label>T расч. / P исп. (МПа):</label><input id="t_des" type="number" value="120"><input id="p_test" readonly style="background:#eee;font-weight:bold"></div>
+    <div class="row2"><label>Штуцер Dy корп/труб:</label><input id="dy_shell" placeholder="Авто (ТУ)"><input id="dy_tube" placeholder="Авто (ТУ)"></div>
+    <div class="row2"><label>Позиция / Назнач.:</label><input id="item_no" value="E-101"><input id="service" value="Подогреватель / Cooler"></div>
+  </div>
+</div>
+<div class="btns">
+  <button style="background:#0d6efd" onclick="run()">Рассчитать</button>
+  <button style="background:#198754" onclick="exp()">Скачать CSV</button>
+  <button style="background:#495057" onclick="dlg_steam.showModal()">Калькулятор пара (P ↔ T)</button>
+  <button style="background:#6f42c1" onclick="openReport('/datasheet')">Datasheet (EN / RU)</button>
+  <button style="background:#fd7e14" onclick="openReport('/calcsheet')">Расчет по шагам</button>
+</div>
+<div id="msg"></div><div id="out" style="max-height:420px;overflow:auto"></div>
+<datalist id="fl_list"></datalist>
+<dialog id="dlg_steam">
+  <h3>Калькулятор насыщенного водяного пара</h3>
+  <div class="row2"><label>Режим:</label><select id="st_mode" style="grid-column:span 2"><option value="P">По давлению P (МПа абс.) → T_нас</option><option value="T">По температуре T (°C) → P_нас</option></select></div>
+  <div class="row2"><label>Значение:</label><input id="st_val" type="number" step="0.01" value="0.6"><button class="sm" onclick="calcSteam()">Рассчитать</button></div>
+  <div id="st_out" style="margin:8px 0;font-weight:bold"></div>
+  <button onclick="dlg_steam.close()">Закрыть</button>
+</dialog>
+<dialog id="dlg_fluid">
+  <h3 id="cf_title">Custom Fluid Form</h3>
+  <div class="row2"><label>Fluid Name:</label><input id="cf_name" value="Custom Fluid" style="grid-column:span 2"></div>
+  <div class="row2"><label>Fluid State:</label><select id="cf_state" onchange="onStateChange()" style="grid-column:span 2"><option>All Liquid</option><option>All Vapor</option><option>Two Phase</option></select></div>
+  <div class="tabs"><button id="tb0" class="act" onclick="swTab(0)">Liquid Properties</button><button id="tb1" onclick="swTab(1)">Vapor Properties</button><button id="tb2" onclick="swTab(2)">Bulk Properties</button></div>
+  <div id="tp0"><table id="tbl_liq"><tr><th>T (°C)</th><th>Density (kg/m³)</th><th>Viscosity (cP)</th><th>Heat Cap. kJ/(kg·°C)</th><th>Thermal Cond. W/(m·°C)</th></tr><tr><td><input value="20"></td><td><input value="998"></td><td><input value="1.0"></td><td><input value="4.18"></td><td><input value="0.60"></td></tr><tr><td><input value="80"></td><td><input value="972"></td><td><input value="0.35"></td><td><input value="4.20"></td><td><input value="0.67"></td></tr></table><button class="sm" style="margin-top:4px" onclick="addRow('tbl_liq')">+ Строка T</button></div>
+  <div id="tp1" style="display:none"><table id="tbl_vap"><tr><th>T (°C)</th><th>Density (kg/m³)</th><th>Viscosity (cP)</th><th>Heat Cap. kJ/(kg·°C)</th><th>Thermal Cond. W/(m·°C)</th></tr><tr><td><input value="100"></td><td><input value="0.6"></td><td><input value="0.012"></td><td><input value="2.08"></td><td><input value="0.025"></td></tr></table><button class="sm" style="margin-top:4px" onclick="addRow('tbl_vap')">+ Строка T</button></div>
+  <div id="tp2" style="display:none"><p>Энтальпия / паросодержание (резерв для 2-фазного модуля).</p></div>
+  <div class="btns"><button style="background:#198754" onclick="saveCustomDB()">Save to DB...</button><button style="background:#0d6efd" onclick="applyModal()">OK</button><button style="background:#6c757d" onclick="dlg_fluid.close()">Cancel</button></div>
+</dialog>
 <script>
-let data=[], meta={}, activeStream=1, selIdx=0;
-const S_PROPS={s1:{rho:986,cp:4190,mu:0.00054,k:0.662},s2:{rho:996,cp:4180,mu:0.000804,k:0.618}};
-const PROP_ERR={s1:null, s2:null};
-const F_FLOW={"kg/s":1,"kg/h":1/3600,"t/h":1000/3600,"g/s":0.001};
-const F_PRES={"kPa":1,"bar":100,"MPa":1000,"kg/cm2":98.0665};
-const F_POW={"kW":1,"W":0.001,"Gcal/h":1163,"kcal/h":0.001163};
-function toSI(v,u,t){if(t==="flow")return v*F_FLOW[u];if(t==="pres")return v*F_PRES[u];if(t==="pow")return v*F_POW[u];return u==="C"?v:(u==="K"?v-273.15:(v-32)*5/9);}
-function fromSI(v,u,t){if(t==="flow")return v/F_FLOW[u];if(t==="pres")return v/F_PRES[u];if(t==="pow")return v/F_POW[u];return u==="C"?v:(u==="K"?v+273.15:v*9/5+32);}
-function conv(sel,id,t){const el=document.getElementById(id),prev=sel.dataset.prev,cur=sel.value;if(el.value!=="")el.value=+fromSI(toSI(+el.value,prev,t),cur,t).toPrecision(5);sel.dataset.prev=cur;}
-function clr(id){document.getElementById(id).value="";}
-
-function fillSel(el, arr, cur){
-  el.innerHTML=""; arr.forEach(v=>el.add(new Option(v,v)));
-  if(arr.map(String).includes(String(cur))) el.value=String(cur);
-}
-function syncCat(lvl){
-  const cat=meta.cat||[]; if(!cat.length)return;
-  const Ds=[...new Set(cat.map(u=>u.D))];
-  fillSel(sel_D, Ds, sel_D.value||Ds.at(0));
-  const f1=cat.filter(u=>u.D==+sel_D.value);
-  const dts=[...new Set(f1.map(u=>`${u.dt}x${u.w}`))];
-  fillSel(sel_dt, dts, sel_dt.value);
-  const f2=f1.filter(u=>`${u.dt}x${u.w}`===sel_dt.value);
-  const Ls=[...new Set(f2.map(u=>u.L))];
-  fillSel(sel_L, Ls, sel_L.value);
-  const f3=f2.filter(u=>u.L==+sel_L.value);
-  const zs=[...new Set(f3.map(u=>u.z))];
-  fillSel(sel_z, zs, sel_z.value);
-  const u=f3.find(u=>u.z==+sel_z.value)||f3.at(0);
-  if(u){selIdx=u.idx; sel_preview.value=`D=${u.D} мм | ${u.dt}×${u.w} | L=${u.L} м | z=${u.z} (F=${u.F} м²)`;}
-}
-function pickUnit(idx){
-  const u=(meta.cat||[]).find(x=>x.idx===idx); if(!u)return;
-  sel_D.value=u.D; syncCat("D");
-  sel_dt.value=`${u.dt}x${u.w}`; syncCat("dt");
-  sel_L.value=u.L; syncCat("L");
-  sel_z.value=u.z; syncCat("z");
-  if(calc_mode.value==="design") calc_mode.value="rating";
-}
+let META={}, S_PROPS={s1:{rho:980,cp:4180,mu:0.0005,k:0.65},s2:{rho:995,cp:4180,mu:0.0008,k:0.62}}, PROP_ERR={}, data=[], selIdx=0, activeStream=1;
+const toSI=(v,u,t)=>t==="temp"?(u==="K"?v-273.15:(u==="°F"?(v-32)*5/9:v)):t==="flow"?(u==="kg/h"?v/3600:(u==="t/h"?v*1000/3600:(u==="g/s"?v/1000:v))):t==="pres"?(u==="bar"?v*100:(u==="MPa"?v*1000:(u==="kg/cm2"?v*98.0665:v))):t==="pow"?(u==="W"?v/1000:(u==="Gcal/h"?v*1163:(u==="kcal/h"?v*0.001163:v))):v;
+const fromSI=(v,u,t)=>t==="temp"?(u==="K"?v+273.15:(u==="°F"?v*9/5+32:v)):t==="flow"?(u==="kg/h"?v*3600:(u==="t/h"?v*3.6:(u==="g/s"?v*1000:v))):t==="pow"?(u==="W"?v*1000:(u==="Gcal/h"?v/1163:(u==="kcal/h"?v/0.001163:v))):v;
 
 async function init(){
-  meta=await(await fetch("/meta")).json();
-  const dl=document.getElementById("fl_dl");dl.innerHTML="";
-  meta.fluids.forEach(f=>dl.appendChild(new Option(f)));
-  ["tf1","tf2"].forEach(id=>{
-    const s=document.getElementById(id);s.innerHTML="";
-    Object.keys(meta.fouling).forEach(k=>{const o=new Option(k,k);if(k.startsWith("---"))o.disabled=true;s.add(o);});
-    s.selectedIndex=9;
-  });
-  meta.materials.forEach(x=>mat.add(new Option(x,x)));
-  syncCat("D");
-  await onFluid(1); await onFluid(2);
+  META=await(await fetch("/meta")).json();
+  fl_list.innerHTML=META.fluids.map(f=>`<option value="${f}">`).join("");
+  mat.innerHTML=META.materials.map(m=>`<option value="${m}">${m}</option>`).join("");
+  const fOpts=Object.entries(META.fouling).map(([k,v])=>`<option value="${v??''}" ${v===null?'disabled':''}>${k}</option>`).join("");
+  rf_sel1.innerHTML=rf_sel2.innerHTML=fOpts;
+  unit_pick.innerHTML=META.cat.map(u=>`<option value="${u.idx}">D=${u.D} мм | ${u.dt}×${u.w} | L=${u.L} м | z=${u.z} (F=${u.F} м²)</option>`).join("");
+  if(META.cat.length) selIdx=META.cat[0].idx;
 }
-async function onFluid(idx){
-  const name=document.getElementById("fl"+idx).value.trim();
-  const box=document.getElementById("box_c"+idx), lbl=document.getElementById("lbl_c"+idx), air=document.getElementById("air"+idx);
-  PROP_ERR["s"+idx]=null;
-  if(!name)return;
-  if(name.startsWith("0")){box.style.display="none";openModal(idx);return;}
-  const isAir=name.startsWith("Влажный воздух"), isConc=(meta.conc_fluids||[]).includes(name);
-  box.style.display=(isAir||isConc)?"grid":"none";
-  if(isAir)lbl.textContent="Отн. влажность RH (%):";
-  if(isConc)lbl.textContent="Концентрация (% масс.):";
-  const ti=toSI(+(document.getElementById("t"+idx+"_in").value||20),document.getElementById("ut"+idx+"i").value,"temp");
-  const to=toSI(+(document.getElementById("t"+idx+"_out").value||20),document.getElementById("ut"+idx+"o").value,"temp");
-  const pop=toSI(+(document.getElementById("pop"+idx).value||0.6),document.getElementById("upop"+idx).value,"pres")/1000;
-  const G=toSI(+(document.getElementById("G"+idx).value||1),document.getElementById("uG"+idx).value,"flow");
-  const cval=+document.getElementById("c"+idx).value;
-  const pr=await(await fetch("/props",{method:"POST",body:JSON.stringify({name,t_mean:0.5*(ti+to),p_op:pop,conc:cval,rh:cval,t_in:ti,t_out:to,G})})).json();
-  if(pr.error){
-    PROP_ERR["s"+idx]=pr.error;
-    air.innerHTML=`\x3cspan style="background:#fff;color:#b00020;padding:2px 4px;border-radius:3px;display:inline-block">${pr.error}\x3c/span>`;
-    return;
-  }
-  S_PROPS["s"+idx]=pr;
-  air.innerHTML=isAir?`\x3cb>Mollier:\x3c/b> T_росы = ${pr.t_dew}°C | Конденсат = \x3cb>${pr.cond_kgh} кг/ч\x3c/b> (Q_скрыт = ${pr.q_lat_kw} кВт)`:"";
+function pickUnit(idx){selIdx=idx;unit_pick.value=idx;}
+function highlightRow(idx){
+  pickUnit(idx);
+  document.querySelectorAll("#out tbody tr").forEach(tr=>tr.classList.toggle("sel-row",+tr.dataset.idx===+idx));
 }
-async function calcSteam(){
-  const r=await(await fetch("/steam",{method:"POST",body:JSON.stringify({mode:sm_mode.value,val:+sm_val.value})})).json();
-  sm_out.innerHTML=r.error?`\x3cspan class="warn">${r.error}\x3c/span>`:`\x3cb>P = ${r.P_mpa} МПа\x3c/b> ↔ \x3cb>T_нас = ${r.T_c} °C\x3c/b>\x3cbr>Теплота парообр. r = ${r.r_kjkg} кДж/кг | ρ' = ${r.rho_l} кг/м³ | ρ'' = ${r.rho_v} кг/м³`;
+async function onFluid(s){
+  const nm=document.getElementById("fl"+s).value.trim(); if(!nm)return;
+  document.getElementById("c"+s+"_row").style.display=META.conc_fluids?.some(x=>nm.startsWith(x))?"grid":"none";
+  const ti=+toSI(+(document.getElementById(s===1?"t1_in":"t2_in").value||40),document.getElementById(s===1?"ut1i":"ut2i").value,"temp");
+  const to=+toSI(+(document.getElementById(s===1?"t1_out":"t2_out").value||40),document.getElementById(s===1?"ut1o":"ut2o").value,"temp");
+  const pop=toSI(+(document.getElementById("pop"+s).value||0.6),document.getElementById("upop"+s).value,"pres")/1000;
+  const res=await(await fetch("/props",{method:"POST",body:JSON.stringify({name:nm,t_mean:0.5*(ti+to),p_op:pop,conc:+document.getElementById("c"+s).value})})).json();
+  if(res.error) PROP_ERR["s"+s]=res.error; else{S_PROPS["s"+s]=res;PROP_ERR["s"+s]=null;}
 }
-function onFoul(idx){const v=meta.fouling[document.getElementById("tf"+idx).value];if(v!==null)document.getElementById("rf"+idx).value=v;}
-function openModal(idx){activeStream=idx;m_idx.textContent=idx;onStateChange();fmodal.style.display="flex";}
-function closeModal(){fmodal.style.display="none";}
-function swTab(n){for(let i=0;i<3;i++){document.getElementById("tp"+i).style.display=i===n?"block":"none";document.getElementById("tb"+i).classList.toggle("on",i===n);}}
+async function calcSteam(){const r=await(await fetch("/steam",{method:"POST",body:JSON.stringify({mode:st_mode.value,val:+st_val.value})})).json();st_out.textContent=r.error||`P = ${r.P_mpa} МПа абс. ↔ T_нас = ${r.T_c} °C`;}
+function openFluidModal(s){activeStream=s;cf_title.textContent="Custom Fluid Form — Поток "+s;dlg_fluid.showModal();}
+function swTab(i){[0,1,2].forEach(k=>{document.getElementById("tp"+k).style.display=k===i?"block":"none";document.getElementById("tb"+k).classList.toggle("act",k===i);});}
 function onStateChange(){const st=cf_state.value;tb0.disabled=(st==="All Vapor");tb1.disabled=(st==="All Liquid");tb2.disabled=(st!=="Two Phase");if(st==="All Liquid")swTab(0);else if(st==="All Vapor")swTab(1);}
-function addRow(id){const tr=document.getElementById(id).insertRow();for(let i=0;i<5;i++)tr.insertCell().innerHTML='\x3cinput value="">';}
-function readTbl(id){return Array.from(document.getElementById(id).rows).slice(1).map(r=>{const c=r.querySelectorAll("input");return{T:c.item(0).value,rho:c.item(1).value,mu_cP:c.item(2).value,cp_kJ:c.item(3).value,k:c.item(4).value};}).filter(x=>x.T!=="");}
-function applyModal(){const tbl=cf_state.value==="All Vapor"?"tbl_vap":"tbl_liq";const rows=readTbl(tbl);if(!rows.length)return;const r=rows.at(0);S_PROPS["s"+activeStream]={rho:+r.rho,cp:+r.cp_kJ*1000,mu:+r.mu_cP/1000,k:+r.k};PROP_ERR["s"+activeStream]=null;closeModal();}
+function addRow(id){const tr=document.getElementById(id).insertRow();for(let i=0;i<5;i++)tr.insertCell().innerHTML='<input value="">';}
+function readTbl(id){return Array.from(document.getElementById(id).rows).slice(1).map(r=>{const c=r.querySelectorAll("input");return{T:c[0].value,rho:c[1].value,mu_cP:c[2].value,cp_kJ:c[3].value,k:c[4].value};}).filter(x=>x.T!=="");}
+function applyModal(){const tbl=cf_state.value==="All Vapor"?"tbl_vap":"tbl_liq";const rows=readTbl(tbl);if(!rows.length)return;const r=rows[0];S_PROPS["s"+activeStream]={rho:+r.rho,cp:+r.cp_kJ*1000,mu:+r.mu_cP/1000,k:+r.k};PROP_ERR["s"+activeStream]=null;dlg_fluid.close();}
 async function saveCustomDB(){const name=cf_name.value.trim();if(!name)return;await fetch("/save_fluid",{method:"POST",body:JSON.stringify({name,state:cf_state.value,liq:readTbl("tbl_liq"),vap:readTbl("tbl_vap")})});await init();alert("Сохранено в custom_fluids.json");}
 function drawGraph(pts, isCo){
-  const W=290,H=225,p=34,ys=pts.flatMap(x=>[x.at(1),x.at(2)]);
+  const W=290,H=225,p=34,ys=pts.flatMap(x=>[x[1],x[2]]);
   const rawMin=Math.min(...ys), rawMax=Math.max(...ys), span=Math.max(rawMax-rawMin,5);
   const step=span<=25?5:(span<=60?10:20);
   const y0=Math.floor((rawMin-0.12*span)/step)*step, y1=Math.ceil((rawMax+0.12*span)/step)*step;
   const sx=x=>p+x*(W-2*p),sy=y=>H-p-(y-y0)/(y1-y0||1)*(H-2*p);
   let ticks="";
-  for(let t=y0;t<=y1;t+=step){let yy=sy(t);ticks+=`\x3cline x1="${p}" y1="${yy}" x2="${W-p}" y2="${yy}" stroke="#e2e6ec"/>\x3ctext x="3" y="${yy+3}" font-size="9" fill="#444">${t}\x3c/text>\x3ctext x="${W-p+4}" y="${yy+3}" font-size="9" fill="#444">${t}\x3c/text>`;}
-  const pH=pts.map(x=>`${sx(x.at(0)).toFixed(1)},${sy(x.at(1)).toFixed(1)}`).join(" ");
-  const pC=pts.map(x=>`${sx(x.at(0)).toFixed(1)},${sy(x.at(2)).toFixed(1)}`).join(" ");
-  const f=pts.at(0), l=pts.at(-1), cLeft=isCo?"t1":"t2", cRight=isCo?"t2":"t1";
-  svg_wrap.innerHTML=`\x3csvg viewBox="0 0 ${W} ${H}" width="100%">\x3crect x="${p}" y="${p}" width="${W-2*p}" height="${H-2*p}" fill="none" stroke="#333"/>${ticks}
-  \x3cpolyline fill="none" stroke="#d9534f" stroke-width="2.5" points="${pH}"/>\x3cpolyline fill="none" stroke="#0275d8" stroke-width="2.5" points="${pC}"/>
-  \x3ctext x="${p+3}" y="${sy(f.at(1))-5}" font-size="11" font-weight="bold" fill="#b00020">T1 (${f.at(1)}°)\x3c/text>
-  \x3ctext x="${W-p-52}" y="${sy(l.at(1))-5}" font-size="11" font-weight="bold" fill="#b00020">T2 (${l.at(1)}°)\x3c/text>
-  \x3ctext x="${p+3}" y="${sy(f.at(2))+13}" font-size="11" font-weight="bold" fill="#004499">${cLeft} (${f.at(2)}°)\x3c/text>
-  \x3ctext x="${W-p-50}" y="${sy(l.at(2))+13}" font-size="11" font-weight="bold" fill="#004499">${cRight} (${l.at(2)}°)\x3c/text>\x3c/svg>`;
+  for(let t=y0;t<=y1;t+=step){let yy=sy(t);ticks+=`<line x1="${p}" y1="${yy}" x2="${W-p}" y2="${yy}" stroke="#e2e6ec"/><text x="3" y="${yy+3}" font-size="9" fill="#444">${t}</text><text x="${W-p+4}" y="${yy+3}" font-size="9" fill="#444">${t}</text>`;}
+  const pH=pts.map(x=>`${sx(x[0]).toFixed(1)},${sy(x[1]).toFixed(1)}`).join(" ");
+  const pC=pts.map(x=>`${sx(x[0]).toFixed(1)},${sy(x[2]).toFixed(1)}`).join(" ");
+  const f=pts[0], l=pts[pts.length-1], cLeft=isCo?"t1":"t2", cRight=isCo?"t2":"t1";
+  svg_wrap.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%"><rect x="${p}" y="${p}" width="${W-2*p}" height="${H-2*p}" fill="none" stroke="#333"/>${ticks}
+  <polyline fill="none" stroke="#d9534f" stroke-width="2.5" points="${pH}"/><polyline fill="none" stroke="#0275d8" stroke-width="2.5" points="${pC}"/>
+  <text x="${p+3}" y="${sy(f[1])-5}" font-size="11" font-weight="bold" fill="#b00020">T1 (${f[1]}°)</text>
+  <text x="${W-p-52}" y="${sy(l[1])-5}" font-size="11" font-weight="bold" fill="#b00020">T2 (${l[1]}°)</text>
+  <text x="${p+3}" y="${sy(f[2])+13}" font-size="11" font-weight="bold" fill="#004499">${cLeft} (${f[2]}°)</text>
+  <text x="${W-p-50}" y="${sy(l[2])+13}" font-size="11" font-weight="bold" fill="#004499">${cRight} (${l[2]}°)</text></svg>`;
 }
 function buildPayload(){
   const raw=id=>document.getElementById(id).value.trim();
@@ -239,29 +170,29 @@ function buildPayload(){
 }
 async function run(){
   await onFluid(1); await onFluid(2);
-  if(PROP_ERR.s1 || PROP_ERR.s2){msg.innerHTML=`\x3cdiv class="err">${PROP_ERR.s1 || PROP_ERR.s2}\x3c/div>`;out.innerHTML="";return;}
+  if(PROP_ERR.s1 || PROP_ERR.s2){msg.innerHTML=`<div class="err">${PROP_ERR.s1 || PROP_ERR.s2}</div>`;out.innerHTML="";return;}
   const res=await(await fetch("/calc",{method:"POST",body:JSON.stringify(buildPayload())})).json();
-  if(res.error){msg.innerHTML=`\x3cdiv class="err">${res.error}\x3c/div>`;out.innerHTML="";return;}
+  if(res.error){msg.innerHTML=`<div class="err">${res.error}</div>`;out.innerHTML="";return;}
   const b=res.balance;p_test.value=res.p_test;
   Q_kw.value=+fromSI(b.Q_kw,uQ.value,"pow").toPrecision(5);
   G1.value=+fromSI(b.G1,uG1.value,"flow").toPrecision(5);G2.value=+fromSI(b.G2,uG2.value,"flow").toPrecision(5);
   t1_in.value=+fromSI(b.t1_in,ut1i.value,"temp").toPrecision(4);t1_out.value=+fromSI(b.t1_out,ut1o.value,"temp").toPrecision(4);
   t2_in.value=+fromSI(b.t2_in,ut2i.value,"temp").toPrecision(4);t2_out.value=+fromSI(b.t2_out,ut2o.value,"temp").toPrecision(4);
   drawGraph(b.tx, b.flow_type==="co");
-  msg.innerHTML="\x3cp>\x3cb>Баланс:\x3c/b> Q="+b.Q_kw+" кВт | P_исп="+res.p_test+" МПа (нажмите на строку таблицы для выбора в Rating/Sim)\x3c/p>";
+  msg.innerHTML="<p><b>Баланс:</b> Q="+b.Q_kw+" кВт | P_исп="+res.p_test+" МПа (нажмите на строку таблицы для выбора в Rating/Sim)</p>";
   data=res.units;
-  let h="\x3ctable>\x3cthead>\x3ctr>\x3cth>Обозначение по ТУ 3612-024\x3c/th>\x3cth>F кат, м²\x3c/th>\x3cth>F расч, м²\x3c/th>\x3cth>Запас, %\x3c/th>\x3cth>K, Вт/(м²·К)\x3c/th>\x3cth>α_тр, Вт/(м²·К)\x3c/th>\x3cth>α_мтр, Вт/(м²·К)\x3c/th>\x3cth>w_тр, м/с\x3c/th>\x3cth>w_мтр, м/с\x3c/th>\x3cth>ΔP_тр, кПа\x3c/th>\x3cth>ΔP_мтр, кПа\x3c/th>\x3cth>Δt_ст/доп, °C\x3c/th>\x3cth>Примечание / Норматив\x3c/th>\x3c/tr>\x3c/thead>\x3ctbody>";
-  data.forEach(r=>h+=`\x3ctr onclick="pickUnit(${r.idx})">\x3ctd>\x3cb>${r.model}\x3c/b>\x3c/td>\x3ctd>${r.F_cat}\x3c/td>\x3ctd>${r.F_req}\x3c/td>\x3ctd>${r.margin}\x3c/td>\x3ctd>${r.K}\x3c/td>\x3ctd>${r.alpha_t}\x3c/td>\x3ctd>${r.alpha_s}\x3c/td>\x3ctd>${r.wt}\x3c/td>\x3ctd>${r.ws}\x3c/td>\x3ctd>${r.dp_t}\x3c/td>\x3ctd>${r.dp_s}\x3c/td>\x3ctd>${r.dt_wall}\x3c/td>\x3ctd class="warn">${r.warn}\x3c/td>\x3c/tr>`);
-  out.innerHTML=data.length?h+"\x3c/tbody>\x3c/table>":"\x3cp>Нет подходящих аппаратов.\x3c/p>";
+  let h="<table><thead><tr><th>Обозначение по ТУ 3612-024</th><th>F кат, м²</th><th>F расч, м²</th><th>Запас, %</th><th>K, Вт/(м²·К)</th><th>α_тр, Вт/(м²·К)</th><th>α_мтр, Вт/(м²·К)</th><th>w_тр, м/с</th><th>w_мтр, м/с</th><th>ΔP_тр, кПа</th><th>ΔP_мтр, кПа</th><th>Δt_ст/доп, °C</th><th>Примечание / Норматив</th></tr></thead><tbody>";
+  data.forEach(r=>h+=`<tr data-idx="${r.idx}" onclick="highlightRow(${r.idx})"><td><b>${r.model}</b></td><td>${r.F_cat}</td><td>${r.F_req}</td><td>${r.margin}</td><td>${r.K}</td><td>${r.alpha_t}</td><td>${r.alpha_s}</td><td>${r.wt}</td><td>${r.ws}</td><td>${r.dp_t}</td><td>${r.dp_s}</td><td>${r.dt_wall}</td><td class="warn">${r.warn}</td></tr>`);
+  out.innerHTML=data.length?h+"</tbody></table>":"<p>Нет подходящих аппаратов.</p>";
+  if(data.length) highlightRow(data[0].idx);
 }
 async function openReport(url){
-  await onFluid(1); await onFluid(2);
-  if(PROP_ERR.s1 || PROP_ERR.s2){msg.innerHTML=`\x3cdiv class="err">${PROP_ERR.s1 || PROP_ERR.s2}\x3c/div>`;return;}
   const w=window.open("","_blank");
+  await onFluid(1); await onFluid(2);
+  if(PROP_ERR.s1 || PROP_ERR.s2){if(w)w.close();msg.innerHTML=`<div class="err">${PROP_ERR.s1 || PROP_ERR.s2}</div>`;return;}
   const html=await(await fetch(url,{method:"POST",body:JSON.stringify(buildPayload())})).text();
   w.document.open();w.document.write(html);w.document.close();
 }
-
 function exp(){
   if(!data.length)return;
   const k=["model","F_cat","F_req","margin","K","alpha_t","alpha_s","wt","ws","dp_t","dp_s","dt_wall","warn"];

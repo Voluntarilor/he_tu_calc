@@ -1,4 +1,5 @@
 from rules import MATERIALS, MAT_PARTS
+from dims import get_tu_dimensions
 
 ISO_IMG = "/assets/iso_render.png"
 GA_IMG = "/assets/side_ga.png"
@@ -22,9 +23,13 @@ def render_datasheet(p, bal, r, p_test):
     else:
         fl_dir_en, fl_dir_ru = "Counter-current", "Противоток"
 
-    iso_box = f'<img src="{ISO_IMG}" alt="3D Isometric" style="max-width:240px;max-height:115px;object-fit:contain" onerror="this.outerHTML=\'<span style=color:#777;font-size:10px>[KOMPAS-3D Iso: {ISO_IMG}]</span>\'">'
-    ga_box = f'<img src="{GA_IMG}" alt="2D GA Elevation" style="max-width:100%;max-height:220px;object-fit:contain" onerror="this.outerHTML=\'<span style=color:#777;font-size:11px>[KOMPAS-3D 2D GA Drawing: {GA_IMG}]</span>\'">'
-    g = lambda k: u.get(k, "—")
+    p_req = max(p["p_des_t"], p["p_des_s"])
+    valid_pys = [py for py in u["pys"] if py >= p_req - 1e-6]
+    Py = next(iter(valid_pys)) if valid_pys else max(u["pys"])
+    dm = get_tu_dimensions(u["D"], Py, u["L"], u["z"], p["orient"])
+
+    iso_box = f'<img src="{ISO_IMG}" alt="3D Isometric" style="max-width:240px;max-height:118px;object-fit:contain" onerror="this.outerHTML=\'<span style=color:#777;font-size:10px>[KOMPAS-3D Iso: {ISO_IMG}]</span>\'">'
+    ga_box = f'<img src="{GA_IMG}" alt="2D GA Elevation" style="max-width:100%;max-height:230px;object-fit:contain" onerror="this.outerHTML=\'<span style=color:#777;font-size:11px>[KOMPAS-3D 2D GA Drawing: {GA_IMG}]</span>\'">'
     return f'''<!doctype html><html><head><meta charset="utf-8"><title>Datasheet — {r["model"]}</title>
 <style>
 body{{font-family:Arial,sans-serif;font-size:11px;margin:12px;color:#000}}
@@ -76,10 +81,10 @@ table.ds td,table.ds th{{border:1px solid #555;padding:4px 6px}}
 </table>
 
 <table class="ds">
-<tr><td colspan="9" class="sec" data-en="GENERAL ARRANGEMENT &amp; OVERALL DIMENSIONS (mm)" data-ru="ГАБАРИТНЫЙ ЧЕРТЕЖ И ПРИСОЕДИНИТЕЛЬНЫЕ РАЗМЕРЫ (мм)">GENERAL ARRANGEMENT &amp; OVERALL DIMENSIONS (mm)</td></tr>
+<tr><td colspan="9" class="sec" data-en="GENERAL ARRANGEMENT &amp; OVERALL DIMENSIONS (TU 3612-024, Table 2, mm)" data-ru="ГАБАРИТНЫЙ ЧЕРТЕЖ И ОСНОВНЫЕ РАЗМЕРЫ (ТУ 3612-024, Таблица 2, мм)">GENERAL ARRANGEMENT &amp; OVERALL DIMENSIONS (TU 3612-024, Table 2, mm)</td></tr>
 <tr><td colspan="9" class="c" style="padding:8px;background:#fff">{ga_box}</td></tr>
-<tr><th>L (м)</th><th>l</th><th>l₀</th><th>l₁</th><th>l₂</th><th>l₃</th><th>A</th><th>D</th><th>Dy (корп / труб)</th></tr>
-<tr class="c"><td><b>{u["L"]}</b></td><td>{g("l")}</td><td>{g("l0")}</td><td>{g("l1")}</td><td>{g("l2")}</td><td>{g("l3")}</td><td>{g("A")}</td><td><b>{u["D"]}</b></td><td><b>{ex["dys_eff"]} / {ex["dyt_eff"]}</b></td></tr>
+<tr><th>L (габ.)</th><th>l (труб)</th><th>l₀</th><th>l₁</th><th>l₂</th><th>l₃</th><th>A</th><th>D</th><th>Dy (корп / труб)</th></tr>
+<tr class="c"><td><b>{dm["L_gab"]}</b></td><td>{dm["l"]}</td><td>{dm["l0"]}</td><td>{dm["l1"]}</td><td>{dm["l2"]}</td><td>{dm["l3"]}</td><td>{dm["A"]}</td><td><b>{u["D"]}</b></td><td><b>{ex["dys_eff"]} / {ex["dyt_eff"]}</b></td></tr>
 </table>
 <script>
 function setLang(l){{document.querySelectorAll("[data-"+l+"]").forEach(el=>el.textContent=el.getAttribute("data-"+l));}}

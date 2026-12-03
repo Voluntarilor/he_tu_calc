@@ -105,10 +105,9 @@ PRELIM_K_TABLE = {
 }
 
 def _classify_fluid(name, rho, mu):
-    nm = (name or "").lower()
-    if rho < 50.0 or any(k in nm for k in ("air", "воздух", "gas", "газ", "nitrogen", "азот", "co2", "steam", "пар", "hydrogen")):
+    if rho < 50.0:
         return "gas"
-    if any(k in nm for k in ("water", "вода", "brine", "рассол")) and mu <= 0.002:
+    if 900.0 <= rho <= 1150.0 and mu <= 0.002:
         return "water"
     return "oil" if mu >= 0.005 else "org"
 

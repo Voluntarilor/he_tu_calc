@@ -130,8 +130,10 @@ def calc_hydraulics_and_k(u, p, G1, t1i, t1o, G2, t2i, t2o, dt_eff=None, dt_info
             pwt, pws = get_props(flt, tw_t, pt_op, ct), get_props(fls, tw_s, ps_op, cs)
             prw_t = pwt["cp"] * pwt["mu"] / pwt["k"]
             prw_s = pws["cp"] * pws["mu"] / pws["k"]
-            phi_t = max(0.6, min(1.4, (Prt / prw_t) ** 0.25))
-            phi_s = max(0.6, min(1.4, (Prs / prw_s) ** 0.25))
+            phi_t_raw = max(0.6, min(1.4, (Prt / prw_t) ** 0.25))
+            phi_s_raw = max(0.6, min(1.4, (Prs / prw_s) ** 0.25))
+            phi_t = 0.5 * (phi_t + phi_t_raw)
+            phi_s = 0.5 * (phi_s + phi_s_raw)
             at, as_ = at0 * phi_t, as0 * phi_s
             K = 1.0 / (1.0 / as_ + rm_th + rf_th + (1.0 / at) * (dout / din))
             iter_log.append(dict(it=it, tw_t=round(tw_t,2), tw_s=round(tw_s,2), prw_t=round(prw_t,2), prw_s=round(prw_s,2),
