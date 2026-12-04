@@ -25,6 +25,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(html_str.encode("utf-8"))
 
     def do_GET(self):
+        if self.path == "/anim.js":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript; charset=utf-8")
+            self.end_headers()
+            self.wfile.write(open(os.path.join(BASE, "anim.js"), "rb").read())
+            return
         if self.path.startswith("/assets/"):
             rel = os.path.normpath(self.path.lstrip("/")).replace("\\", "/")
             fpath = os.path.join(BASE, rel)

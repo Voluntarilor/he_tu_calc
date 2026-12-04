@@ -171,7 +171,10 @@ function buildPayload(){
 async function run(){
   await onFluid(1); await onFluid(2);
   if(PROP_ERR.s1 || PROP_ERR.s2){msg.innerHTML=`<div class="err">${PROP_ERR.s1 || PROP_ERR.s2}</div>`;out.innerHTML="";return;}
-  const res=await(await fetch("/calc",{method:"POST",body:JSON.stringify(buildPayload())})).json();
+  const _p = buildPayload();
+if (window.HEAnim) HEAnim.start(_p.flow === "co" || _p.flow_type === "cocurrent");
+let res; try { res = await(await fetch("/calc", {method:"POST", body:JSON.stringify(_p)})).json(); }
+finally { if (window.HEAnim) await HEAnim.stop(); }
   if(res.error){msg.innerHTML=`<div class="err">${res.error}</div>`;out.innerHTML="";return;}
   const b=res.balance;p_test.value=res.p_test;
   Q_kw.value=+fromSI(b.Q_kw,uQ.value,"pow").toPrecision(5);
@@ -200,4 +203,5 @@ function exp(){
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv"}));a.download="results.csv";a.click();
 }
 init();
-</script></body></html>
+</script><script src="/anim.js"></script>
+</body></html>
