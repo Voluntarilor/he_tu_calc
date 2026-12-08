@@ -118,6 +118,13 @@ function highlightRow(idx){
 }
 async function onFluid(s){
   const nm=document.getElementById("fl"+s).value.trim(); if(!nm)return;
+  const cf = CUSTOM_FLUIDS["s"+s];
+  if (cf && (nm.startsWith("CUSTOM:") || nm.startsWith("0 - Specific Properties"))) {
+    const ti=+toSI(+(document.getElementById(s===1?"t1_in":"t2_in").value||40),document.getElementById(s===1?"ut1i":"ut2i").value,"temp");
+    const to=+toSI(+(document.getElementById(s===1?"t1_out":"t2_out").value||40),document.getElementById(s===1?"ut1o":"ut2o").value,"temp");
+    const pr = _evalCustom(cf, 0.5*(ti+to));
+    if (pr) { S_PROPS["s"+s]=pr; PROP_ERR["s"+s]=null; return; }
+  } else if (cf) { CUSTOM_FLUIDS["s"+s] = null; }
   document.getElementById("c"+s+"_row").style.display=META.conc_fluids?.some(x=>nm.startsWith(x))?"grid":"none";
   const ti=+toSI(+(document.getElementById(s===1?"t1_in":"t2_in").value||40),document.getElementById(s===1?"ut1i":"ut2i").value,"temp");
   const to=+toSI(+(document.getElementById(s===1?"t1_out":"t2_out").value||40),document.getElementById(s===1?"ut1o":"ut2o").value,"temp");
@@ -126,12 +133,73 @@ async function onFluid(s){
   if(res.error) PROP_ERR["s"+s]=res.error; else{S_PROPS["s"+s]=res;PROP_ERR["s"+s]=null;}
 }
 async function calcSteam(){const r=await(await fetch("/steam",{method:"POST",body:JSON.stringify({mode:st_mode.value,val:+st_val.value})})).json();st_out.textContent=r.error||`P = ${r.P_mpa} МПа абс. ↔ T_нас = ${r.T_c} °C`;}
-function openFluidModal(s){activeStream=s;cf_title.textContent="Custom Fluid Form — Поток "+s;dlg_fluid.showModal();}
+const CUSTOM_FLUIDS = { s1: null, s2: null };
+function _numVal(v) { return parseFloat(String(v ?? "").trim().replace(",", ".")); }
+function _fillTbl(id, rows) {
+  const tb = document.getElementById(id);
+  while (tb.rows.length > 1) tb.deleteRow(1);
+  const list = (rows && rows.length) ? rows : [{T:"",rho:"",mu_cP:"",cp_kJ:"",k:""}, {T:"",rho:"",mu_cP:"",cp_kJ:"",k:""}];
+  list.forEach(r => {
+    const tr = tb.insertRow();
+    [r.T, r.rho, r.mu_cP, r.cp_kJ, r.k].forEach(val => {
+      tr.insertCell().innerHTML = `<input value="${val ?? ""}">`;
+    });
+  });
+}
+function _evalCustom(cf, tMean) {
+  const raw = (cf.state === "All Vapor" ? cf.vap : cf.liq) || [];
+  const pts = raw.map(r => ({ T: _numVal(r.T), rho: _numVal(r.rho), mu: _numVal(r.mu_cP)/1000, cp: _numVal(r.cp_kJ)*1000, k: _numVal(r.k) }))
+                 .filter(p => !Number.isNaN(p.T) && !Number.isNaN(p.rho) && !Number.isNaN(p.cp))
+                 .sort((a, b) => a.T - b.T);
+  if (!pts.length) return null;
+  let a = pts[0], b = pts[pts.length - 1], w = 0;
+  if (tMean <= a.T) { b = a; }
+  else if (tMean >= b.T) { a = b; }
+  else {
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (tMean >= pts[i].T && tMean <= pts[i+1].T) {
+        a = pts[i]; b = pts[i+1]; w = (tMean - a.T) / ((b.T - a.T) || 1); break;
+      }
+    }
+  }
+  const lerp = (x, y) => x + w * (y - x);
+  const rho = lerp(a.rho, b.rho), cp = lerp(a.cp, b.cp), mu = lerp(a.mu, b.mu), k = lerp(a.k, b.k);
+  return { rho, cp, mu, k, Pr: (cp * mu) / (k || 1e-9), name: cf.name || "Custom" };
+}
+function openFluidModal(s) {
+  activeStream = s;
+  cf_title.textContent = "Custom Fluid Form — Поток " + s;
+  const cf = CUSTOM_FLUIDS["s" + s];
+  cf_name.value = cf ? (cf.name || "") : "";
+  cf_state.value = cf ? (cf.state || "All Liquid") : "All Liquid";
+  swTab(cf_state.value === "All Vapor" ? 1 : 0);
+  _fillTbl("tbl_liq", cf?.liq);
+  _fillTbl("tbl_vap", cf?.vap);
+  dlg_fluid.showModal();
+}
+function readTbl(id) {
+  return Array.from(document.getElementById(id).rows).slice(1).map(r => {
+    const c = r.querySelectorAll("input");
+    const norm = el => String(el.value || "").trim().replace(",", ".");
+    return { T: norm(c[0]), rho: norm(c[1]), mu_cP: norm(c[2]), cp_kJ: norm(c[3]), k: norm(c[4]) };
+  }).filter(x => x.T !== "");
+}
+function applyModal() {
+  const cf = { name: cf_name.value.trim(), state: cf_state.value, liq: readTbl("tbl_liq"), vap: readTbl("tbl_vap") };
+  const sKey = "s" + activeStream;
+  CUSTOM_FLUIDS[sKey] = cf;
+  const flEl = document.getElementById("fl" + activeStream);
+  flEl.value = cf.name ? `CUSTOM: ${cf.name}` : `0 - Specific Properties (Поток ${activeStream})`;
+  const ti = +toSI(+(document.getElementById(activeStream===1?"t1_in":"t2_in").value||40), document.getElementById(activeStream===1?"ut1i":"ut2i").value, "temp");
+  const to = +toSI(+(document.getElementById(activeStream===1?"t1_out":"t2_out").value||40), document.getElementById(activeStream===1?"ut1o":"ut2o").value, "temp");
+  const props = _evalCustom(cf, 0.5 * (ti + to));
+  if (!props) { alert("Введите хотя бы одну строку свойств (T, плотность, теплоёмкость)"); return; }
+  S_PROPS[sKey] = props; PROP_ERR[sKey] = null;
+  dlg_fluid.close();
+}
 function swTab(i){[0,1,2].forEach(k=>{document.getElementById("tp"+k).style.display=k===i?"block":"none";document.getElementById("tb"+k).classList.toggle("act",k===i);});}
 function onStateChange(){const st=cf_state.value;tb0.disabled=(st==="All Vapor");tb1.disabled=(st==="All Liquid");tb2.disabled=(st!=="Two Phase");if(st==="All Liquid")swTab(0);else if(st==="All Vapor")swTab(1);}
 function addRow(id){const tr=document.getElementById(id).insertRow();for(let i=0;i<5;i++)tr.insertCell().innerHTML='<input value="">';}
-function readTbl(id){return Array.from(document.getElementById(id).rows).slice(1).map(r=>{const c=r.querySelectorAll("input");return{T:c[0].value,rho:c[1].value,mu_cP:c[2].value,cp_kJ:c[3].value,k:c[4].value};}).filter(x=>x.T!=="");}
-function applyModal(){const tbl=cf_state.value==="All Vapor"?"tbl_vap":"tbl_liq";const rows=readTbl(tbl);if(!rows.length)return;const r=rows[0];S_PROPS["s"+activeStream]={rho:+r.rho,cp:+r.cp_kJ*1000,mu:+r.mu_cP/1000,k:+r.k};PROP_ERR["s"+activeStream]=null;dlg_fluid.close();}
 async function saveCustomDB(){const name=cf_name.value.trim();if(!name)return;await fetch("/save_fluid",{method:"POST",body:JSON.stringify({name,state:cf_state.value,liq:readTbl("tbl_liq"),vap:readTbl("tbl_vap")})});await init();alert("Сохранено в custom_fluids.json");}
 function drawGraph(pts, isCo){
   const W=290,H=225,p=34,ys=pts.flatMap(x=>[x[1],x[2]]);
