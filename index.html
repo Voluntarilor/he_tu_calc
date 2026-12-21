@@ -23,21 +23,15 @@ dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;widt
 .tabs{display:flex;gap:4px;margin:8px 0}.tabs button{padding:4px 10px;border:1px solid #bbb;background:#eee;cursor:pointer;border-radius:4px}
 .tabs button.act{background:#0d6efd;color:#fff;border-color:#0d6efd}
 </style>
-<script>
-  const pyScript = document.createElement("script");
-  pyScript.src = "https://" + "cdn." + "jsdelivr.net/" + "pyodide/v0.26.4/full/pyodide.js";
-  document.head.appendChild(pyScript);
-</script>
+<script src="./pyodide/pyodide.js"></script>
 <script>
 (function () {
   const nativeFetch = window.fetch.bind(window);
   let pyodideReadyPromise = null;
 
   async function bootPyodide() {
-    while (typeof loadPyodide === "undefined") {
-      await new Promise(r => setTimeout(r, 100));
-    }
-    const pyodide = await loadPyodide();
+        const pyodide = await loadPyodide({ indexURL: "./pyodide/" });
+
 
     // Load all your Python and data files from the root folder
     const repoFiles = [
