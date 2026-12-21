@@ -22,7 +22,97 @@ tbody tr.sel-row td{background:#cfe2ff !important;font-weight:600;border-top:2px
 dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;width:92%;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .tabs{display:flex;gap:4px;margin:8px 0}.tabs button{padding:4px 10px;border:1px solid #bbb;background:#eee;cursor:pointer;border-radius:4px}
 .tabs button.act{background:#0d6efd;color:#fff;border-color:#0d6efd}
-</style></head><body>
+</style><script src="https://jsdelivr.net"></script>
+<script>
+(function () {
+  const nativeFetch = window.fetch.bind(window);
+  let pyodideReadyPromise = null;
+
+  async function bootPyodide() {
+    const pyodide = await loadPyodide();
+
+    // Load common scientific libraries if used by your modules
+    await pyodide.loadPackage(["numpy", "pandas", "scipy"]);
+
+    // All Python scripts and data files from your root folder
+    const repoFiles = [
+      "balance.py",
+      "calcsheet.py",
+      "catalog.py",
+      "catlog.csv",
+      "custom_fluids.json",
+      "datasheet.py",
+      "dims.py",
+      "fluids.py",
+      "pressure.csv",
+      "rules.py",
+      "thermal.py",
+      "he_app.py"
+    ];
+
+    for (const file of repoFiles) {
+      const resp = await nativeFetch(`./${file}`);
+      if (resp.ok) {
+        pyodide.FS.writeFile(file, await resp.text());
+      } else {
+        console.warn(`Could not load ${file}: ${resp.status}`);
+      }
+    }
+
+    // Boot Flask test client inside Pyodide
+    await pyodide.runPythonAsync(`
+      import json
+      import he_app
+
+      client = he_app.app.test_client()
+
+      def handle_virtual_request(method, path, body_str):
+          headers = {"Content-Type": "application/json"} if body_str else {}
+          resp = client.open(path=path, method=method, data=body_str or None, headers=headers)
+          return json.dumps({
+              "status": resp.status_code,
+              "body": resp.get_data(as_text=True),
+              "content_type": resp.content_type or "application/json"
+          })
+    `);
+
+    console.log("Pyodide Python backend ready!");
+    return pyodide;
+  }
+
+  pyodideReadyPromise = bootPyodide();
+
+  window.fetch = async function (resource, options = {}) {
+    const urlStr = typeof resource === "string" ? resource : resource.url;
+    const parsed = new URL(urlStr, window.location.origin);
+
+    // Let static files (scripts, images, CSVs, JSONs, CDN assets) load normally
+    if (
+      parsed.origin !== window.location.origin ||
+      /\.(py|js|css|html|wasm|csv|json|jpg|jpeg|png|ico|svg)$/i.test(parsed.pathname)
+    ) {
+      return nativeFetch(resource, options);
+    }
+
+    // Route API calls (/meta, /props, /calculate, etc.) to Python in Pyodide
+    const pyodide = await pyodideReadyPromise;
+    const method = (options.method || "GET").toUpperCase();
+    const bodyStr = options.body ? String(options.body) : "";
+    const routePath = parsed.pathname.replace(/^\/he_tu_calc/, "") + parsed.search;
+
+    const rawResult = await pyodide.runPythonAsync(
+      `handle_virtual_request(${JSON.stringify(method)}, ${JSON.stringify(routePath)}, ${JSON.stringify(bodyStr)})`
+    );
+    const resObj = JSON.parse(rawResult);
+
+    return new Response(resObj.body, {
+      status: resObj.status,
+      headers: { "Content-Type": resObj.content_type }
+    });
+  };
+})();
+</script>
+</head><body>
 <h2>Тепловой и гидравлический расчет кожухотрубчатых теплообменников (ТУ 3612-024-00220302-02 / ГОСТ 34347)</h2>
 <div class="grid">
   <div class="box">
