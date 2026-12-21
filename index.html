@@ -39,11 +39,7 @@ dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;widt
     }
     const pyodide = await loadPyodide();
 
-
-    // Load common scientific libraries if used by your modules
-    await pyodide.loadPackage(["numpy", "pandas", "scipy"]);
-
-    // All Python scripts and data files from your root folder
+    // Load all your Python and data files from the root folder
     const repoFiles = [
       "balance.py",
       "calcsheet.py",
@@ -55,8 +51,7 @@ dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;widt
       "fluids.py",
       "pressure.csv",
       "rules.py",
-      "thermal.py",
-      "he_app.py"
+      "thermal.py"
     ];
 
     for (const file of repoFiles) {
@@ -68,21 +63,88 @@ dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;widt
       }
     }
 
-    // Boot Flask test client inside Pyodide
+    // Wire directly to your exact functions from he_app.py!
     await pyodide.runPythonAsync(`
       import json
-      import he_app
-
-      client = he_app.app.test_client()
+      from catalog import CATALOG
+      from balance import solve_balance
+      from thermal import solve_unit, simulate_unit
+      from fluids import get_all_fluid_names, CONC_FLUIDS, save_custom_fluid, get_props, steam_sat
+      from rules import MATERIALS, TEMA_FOULING, test_pressure_gost34347
+      from datasheet import render_datasheet
+      from calcsheet import render_calcsheet
 
       def handle_virtual_request(method, path, body_str):
-          headers = {"Content-Type": "application/json"} if body_str else {}
-          resp = client.open(path=path, method=method, data=body_str or None, headers=headers)
-          return json.dumps({
-              "status": resp.status_code,
-              "body": resp.get_data(as_text=True),
-              "content_type": resp.content_type or "application/json"
-          })
+          if method == "GET" and path == "/meta":
+              cat_meta = [dict(idx=u["idx"], D=u["D"], dt=u["dt"], w=int(u["w"]), L=u["L"], z=u["z"], F=u["F"], types=u["types"]) for u in CATALOG]
+              res = dict(fluids=get_all_fluid_names(), conc_fluids=list(CONC_FLUIDS.keys()), materials=list(MATERIALS.keys()), fouling=TEMA_FOULING, cat=cat_meta)
+              return json.dumps({"status": 200, "body": json.dumps(res), "content_type": "application/json"})
+
+          p = json.loads(body_str) if body_str else {}
+
+          if path == "/props":
+              res = get_props(
+                  p["name"], float(p["t_mean"]), float(p.get("p_op", 0.6)),
+                  float(p.get("conc", 30.0)), float(p.get("rh", 50.0)),
+                  float(p.get("t_in", 30.0)), float(p.get("t_out", 15.0)), float(p.get("G", 1.0))
+              )
+              return json.dumps({"status": 200, "body": json.dumps(res), "content_type": "application/json"})
+
+          if path == "/steam":
+              res = steam_sat(p["mode"], float(p["val"]))
+              return json.dumps({"status": 200, "body": json.dumps(res), "content_type": "application/json"})
+
+          if path == "/save_fluid":
+              save_custom_fluid(p)
+              return json.dumps({"status": 200, "body": json.dumps({"ok": True}), "content_type": "application/json"})
+
+          p_test = test_pressure_gost34347(max(p["p_des_t"], p["p_des_s"]), p["t_des"], p["mat"])
+          mode = p.get("calc_mode", "design")
+
+          if path in ("/datasheet", "/calcsheet"):
+              if path == "/calcsheet":
+                  p = dict(p, method="dytnerskiy")
+              idx = int(p.get("unit_idx", 0))
+              u = next((x for x in CATALOG if x["idx"] == idx), None)
+              if not u:
+                  return json.dumps({"status": 200, "body": "<h3>Unit not found</h3>", "content_type": "text/html; charset=utf-8"})
+              if mode == "sim":
+                  sim_bal, r = simulate_unit(u, p)
+                  p_sim = dict(p)
+                  p_sim.update(Q_kw=None, t1_out=sim_bal["t1_out"], t2_out=sim_bal["t2_out"])
+                  bal, _ = solve_balance(p_sim)
+              else:
+                  bal, err = solve_balance(p)
+                  if err:
+                      return json.dumps({"status": 200, "body": f"<h3>{err}</h3>", "content_type": "text/html; charset=utf-8"})
+                  r = solve_unit(u, p, bal, rating_mode=True)
+              fn = render_datasheet if path == "/datasheet" else render_calcsheet
+              return json.dumps({"status": 200, "body": fn(p, bal, r, p_test), "content_type": "text/html; charset=utf-8"})
+
+          if mode == "sim":
+              if any(p.get(k) is None for k in ("G1", "t1_in", "G2", "t2_in")):
+                  res = dict(error="Для режима Симуляции задайте G1, T1 вход, G2 и t2 вход.")
+                  return json.dumps({"status": 200, "body": json.dumps(res), "content_type": "application/json"})
+              idx = int(p.get("unit_idx", 0))
+              u = next((x for x in CATALOG if x["idx"] == idx), None)
+              sim_bal, r = simulate_unit(u, p)
+              p_sim = dict(p)
+              p_sim.update(Q_kw=None, t1_out=sim_bal["t1_out"], t2_out=sim_bal["t2_out"])
+              bal, _ = solve_balance(p_sim)
+              res = dict(balance=bal, p_test=p_test, units=[r])
+              return json.dumps({"status": 200, "body": json.dumps(res), "content_type": "application/json"})
+
+          bal, err = solve_balance(p)
+          if err:
+              return json.dumps({"status": 200, "body": json.dumps(dict(error=err)), "content_type": "application/json"})
+          if mode == "rating":
+              idx = int(p.get("unit_idx", 0))
+              u = next((x for x in CATALOG if x["idx"] == idx), None)
+              out = [solve_unit(u, p, bal, True)] if u else []
+          else:
+              out = sorted([r for u in CATALOG if (r := solve_unit(u, p, bal, False))], key=lambda x: x["F_cat"])
+          res = dict(balance=bal, p_test=p_test, units=out)
+          return json.dumps({"status": 200, "body": json.dumps(res), "content_type": "application/json"})
     `);
 
     console.log("Pyodide Python backend ready!");
@@ -95,7 +157,6 @@ dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;widt
     const urlStr = typeof resource === "string" ? resource : resource.url;
     const parsed = new URL(urlStr, window.location.origin);
 
-    // Let static files (scripts, images, CSVs, JSONs, CDN assets) load normally
     if (
       parsed.origin !== window.location.origin ||
       /\.(py|js|css|html|wasm|csv|json|jpg|jpeg|png|ico|svg)$/i.test(parsed.pathname)
@@ -103,11 +164,10 @@ dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;widt
       return nativeFetch(resource, options);
     }
 
-    // Route API calls (/meta, /props, /calculate, etc.) to Python in Pyodide
     const pyodide = await pyodideReadyPromise;
     const method = (options.method || "GET").toUpperCase();
     const bodyStr = options.body ? String(options.body) : "";
-    const routePath = parsed.pathname.replace(/^\/he_tu_calc/, "") + parsed.search;
+    const routePath = parsed.pathname.replace(/^\/he_tu_calc/, "");
 
     const rawResult = await pyodide.runPythonAsync(
       `handle_virtual_request(${JSON.stringify(method)}, ${JSON.stringify(routePath)}, ${JSON.stringify(bodyStr)})`
@@ -370,5 +430,5 @@ function exp(){
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+csv],{type:"text/csv"}));a.download="results.csv";a.click();
 }
 init();
-</script><script src="/anim.js"></script>
+</script><script src="./anim.js"></script>
 </body></html>
