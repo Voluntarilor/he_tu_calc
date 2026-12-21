@@ -22,14 +22,23 @@ tbody tr.sel-row td{background:#cfe2ff !important;font-weight:600;border-top:2px
 dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;width:92%;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .tabs{display:flex;gap:4px;margin:8px 0}.tabs button{padding:4px 10px;border:1px solid #bbb;background:#eee;cursor:pointer;border-radius:4px}
 .tabs button.act{background:#0d6efd;color:#fff;border-color:#0d6efd}
-</style><script src="https://jsdelivr.net"></script>
+</style>
+<script>
+  const pyScript = document.createElement("script");
+  pyScript.src = "https://" + "cdn." + "jsdelivr.net/" + "pyodide/v0.26.4/full/pyodide.js";
+  document.head.appendChild(pyScript);
+</script>
 <script>
 (function () {
   const nativeFetch = window.fetch.bind(window);
   let pyodideReadyPromise = null;
 
   async function bootPyodide() {
+    while (typeof loadPyodide === "undefined") {
+      await new Promise(r => setTimeout(r, 100));
+    }
     const pyodide = await loadPyodide();
+
 
     // Load common scientific libraries if used by your modules
     await pyodide.loadPackage(["numpy", "pandas", "scipy"]);
