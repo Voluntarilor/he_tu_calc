@@ -145,7 +145,11 @@ dialog{border:1px solid #888;border-radius:8px;padding:14px;max-width:560px;widt
     return pyodide;
   }
 
-  pyodideReadyPromise = bootPyodide();
+  pyodideReadyPromise = bootPyodide().catch(err => {
+  console.error("BOOT ERROR:", err);
+  alert("BOOT ERROR: " + err.message);
+});
+
 
   window.fetch = async function (resource, options = {}) {
     const urlStr = typeof resource === "string" ? resource : resource.url;
